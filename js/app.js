@@ -1,0 +1,2305 @@
+(function () {
+  "use strict";
+
+  var GAMES = {
+    sg1: { key: "sg1", name: "SG-1", url: "https://www.stargate-game.cz/tabulky/", data: null },
+    sga: { key: "sga", name: "SGA", url: "https://www.stargate-game.cz/atlantis/tabulky/", data: null },
+    arch: {
+      key: "arch",
+      name: "Staré tabulky",
+      url: "https://web.archive.org/web/*/kronika-sg.wz.cz/*",
+      data: null,
+    },
+    web: {
+      key: "web",
+      name: "SG-web",
+      url: "https://web.archive.org/web/*/kronika-sg.wz.cz/tabulky*",
+      data: null,
+    },
+  };
+  var current = "sg1";
+  function emptyData() {
+    return { meta: {}, ages: [], records: [] };
+  }
+  var DATA = emptyData();
+
+  /* ---------- role meta ---------- */
+  var ROLES = {
+    vudce: { label: "Vůdce", cls: "r-vudce" },
+    zastupce: { label: "Zástupce", cls: "r-zastupce" },
+    ministr: { label: "Ministr", cls: "r-ministr" },
+    admin: { label: "Admin", cls: "r-admin" },
+    veteran: { label: "Veterán", cls: "r-veteran" },
+    moderator: { label: "Moderátor", cls: "r-moderator" },
+    ucitel: { label: "Učitel", cls: "r-ucitel" },
+    novacek: { label: "Nováček", cls: "r-novacek" },
+    rs: { label: "Člen rady starších", cls: "r-rs" },
+    obcan: { label: "Občan", cls: "r-obcan" },
+    vyhnanec: { label: "Vyhnanec", cls: "r-vyhnanec" },
+  };
+  var STATUS_IMG = {
+    gold: "assets/status-gold.png",
+    platinum: "assets/status-platinum.png",
+  };
+  var STATUSES = {
+    platinum: { label: "Platinum", cls: "r-platinum" },
+    gold: { label: "Gold", cls: "r-gold" },
+  };
+  function statusBadge(st) {
+    var m = STATUSES[st];
+    if (!m) return "";
+    return (
+      '<img class="st-ico st-img st-' +
+      st +
+      '" src="' +
+      STATUS_IMG[st] +
+      '" alt="' +
+      m.label +
+      '" title="' +
+      m.label +
+      '">'
+    );
+  }
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function norm(s) {
+    return String(s == null ? "" : s)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "");
+  }
+  function fmt(n) {
+    if (n == null || n === "") return "—";
+    var x = Number(n);
+    return isFinite(x) ? x.toLocaleString("cs-CZ") : String(n);
+  }
+  var AGE_LABELS = {};
+  function ageLabel(v) {
+    var l = AGE_LABELS[v];
+    return l === undefined || l === null || l === "" ? v : l;
+  }
+  function plural(n, one, few, many) {
+    return n === 1 ? one : n >= 2 && n <= 4 ? few : many;
+  }
+  function roleOf(rec) {
+    var f = rec.funkce;
+    if (f && ROLES[f]) return f;
+    if (rec.rasa && norm(rec.rasa) === "admin") return "admin";
+    return null;
+  }
+  function roleLabel(f) {
+    return f && ROLES[f] ? ROLES[f].label : "";
+  }
+  var STATUS_ROLE_ORDER = ["admin", "rs", "veteran", "moderator", "ucitel", "novacek"];
+  function colorRole(r, f) {
+    if (f && f !== "obcan") return f;
+    var st = r.status || [];
+    for (var i = 0; i < STATUS_ROLE_ORDER.length; i++) {
+      if (st.indexOf(STATUS_ROLE_ORDER[i]) >= 0) return STATUS_ROLE_ORDER[i];
+    }
+    return f;
+  }
+  function roleCls(f) {
+    return f && ROLES[f] ? ROLES[f].cls : "r-none";
+  }
+  function nickCls(f) {
+    return f && ROLES[f] ? ROLES[f].cls : "r-accent";
+  }
+
+  /* ---------- fuzzy ---------- */
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    var prev = new Array(b.length + 1),
+      cur = new Array(b.length + 1),
+      i,
+      j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur[0] = i;
+      for (j = 1; j <= b.length; j++) {
+        var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) {
+          cur[j] = Math.min(cur[j], prev[j - 2] + 1); // transpozice
+        }
+      }
+      var t = prev;
+      prev = cur;
+      cur = t;
+    }
+    return prev[b.length];
+  }
+  function bigrams(s) {
+    var out = [];
+    for (var i = 0; i < s.length - 1; i++) out.push(s.substr(i, 2));
+    return out;
+  }
+  function dice(a, b) {
+    if (a === b) return 1;
+    if (a.length < 2 || b.length < 2) return 0;
+    var A = bigrams(a),
+      B = bigrams(b),
+      hits = 0,
+      used = new Array(B.length);
+    for (var i = 0; i < A.length; i++) {
+      for (var j = 0; j < B.length; j++) {
+        if (!used[j] && A[i] === B[j]) {
+          used[j] = 1;
+          hits++;
+          break;
+        }
+      }
+    }
+    return (2 * hits) / (A.length + B.length);
+  }
+  function subseq(q, s) {
+    // kolik znaku dotazu jde v poradi najit
+    var i = 0;
+    for (var j = 0; j < s.length && i < q.length; j++) if (s.charAt(j) === q.charAt(i)) i++;
+    return q.length ? i / q.length : 0;
+  }
+  /* skóre podobnosti 0..1 */
+  function similarity(q, name) {
+    if (!q || !name) return 0;
+    if (q === name) return 1;
+    if (name.indexOf(q) === 0) return 0.97 - Math.min(0.2, (name.length - q.length) * 0.01);
+    if (name.indexOf(q) > 0) return 0.88;
+    var L = Math.max(q.length, name.length);
+    var lev = 1 - levenshtein(q, name) / L;
+    var d = dice(q, name);
+    var sub = subseq(q, name) * 0.72;
+    var s = Math.max(lev, d, sub);
+    if (q.charAt(0) === name.charAt(0)) s += 0.04;
+    if (q.charAt(q.length - 1) === name.charAt(name.length - 1)) s += 0.04;
+    // shoda částí: hledej 3znakové a delší kousky dotazu uvnitř jména
+    if (q.length >= 4) {
+      for (var len = Math.min(q.length, 6); len >= 4; len--) {
+        for (var i = 0; i + len <= q.length; i++) {
+          if (name.indexOf(q.substr(i, len)) >= 0) {
+            s = Math.max(s, 0.56 + 0.02 * len);
+          }
+        }
+      }
+    }
+    return s;
+  }
+
+  /* ---------- index hráčů ---------- */
+  var players = new Map(); // nick -> {nick, recs[]}
+  var byNorm = new Map(); // norm(nick) -> nick
+  var list = []; // [{nick, nrm, last}]
+
+  function buildIndex() {
+    players.clear();
+    byNorm.clear();
+    list.length = 0;
+    DATA.records.forEach(function (r) {
+      if (!r || !r.nick) return;
+      var nick = String(r.nick).trim();
+      if (!nick || nick === "-") return;
+      var p = players.get(nick);
+      if (!p) {
+        p = { nick: nick, recs: [] };
+        players.set(nick, p);
+      }
+      p.recs.push(r);
+    });
+    players.forEach(function (p) {
+      // sloučení duplicitních záznamů stejného věku (např. vláda + čísla)
+      var byVek = new Map();
+      p.recs.forEach(function (r) {
+        var cur = byVek.get(r.vek);
+        if (!cur) {
+          byVek.set(r.vek, r);
+          return;
+        }
+        if (cur.planety == null && r.planety != null) cur.planety = r.planety;
+        if (cur.populace == null && r.populace != null) cur.populace = r.populace;
+        if (cur.sila == null && r.sila != null) cur.sila = r.sila;
+        if (!cur.rasa && r.rasa) cur.rasa = r.rasa;
+        if (!cur.funkce && r.funkce) cur.funkce = r.funkce;
+        if (!cur.aliance && r.aliance) cur.aliance = r.aliance;
+        var st = {};
+        (cur.status || []).concat(r.status || []).forEach(function (x) {
+          st[x] = 1;
+        });
+        cur.status = Object.keys(st);
+      });
+      p.recs = Array.from(byVek.values());
+      // kazdy status jen jednou
+      p.recs.forEach(function (r) {
+        r.status = Array.from(new Set(r.status || []));
+      });
+      p.recs.forEach(function (r) {
+        // novacek je jen status, funkce zustava obcan
+        if (r.funkce === "novacek") {
+          r.status = (r.status || []).concat(["novacek"]);
+          r.funkce = null;
+        }
+        if ((r.status || []).indexOf("admin") >= 0 && !r.funkce) r.funkce = "admin";
+        if (r.funkce === "admin" && (!r.rasa || norm(r.rasa) === "admin")) r.rasa = null; // admin neni rasa
+        // admin a NPC Tartarus/Ashrak maji vzdy Platinum
+        if (r.funkce === "admin" || /^(tartarus|ashrak)$/i.test(r.nick)) {
+          var st = (r.status || []).filter(function (x) {
+            return x !== "gold";
+          });
+          if (st.indexOf("platinum") < 0) st.push("platinum");
+          r.status = st;
+        }
+        if (!r.funkce && (r.planety != null || r.populace != null || r.rasa)) r.funkce = "obcan";
+      });
+      p.recs.sort(function (a, b) {
+        return a.vek - b.vek;
+      });
+      var nrm = norm(p.nick);
+      if (!byNorm.has(nrm)) byNorm.set(nrm, p.nick);
+      p.nrm = nrm;
+      p.last = p.recs[p.recs.length - 1];
+      list.push(p);
+    });
+    list.sort(function (a, b) {
+      return b.recs.length - a.recs.length || a.nick.localeCompare(b.nick, "cs");
+    });
+  }
+
+  /* ---------- kandidáti pro našeptávač ---------- */
+  function candidates(term, limit) {
+    var q = norm(term);
+    if (!q) return [];
+    var out = [],
+      ql = q.length;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i],
+        n = p.nrm,
+        nl = n.length;
+      // rychlé síto, aby se podobnost nepočítala u všech jmen
+      if (ql === 1) {
+        if (n.indexOf(q) !== 0) continue;
+      } else if (Math.abs(nl - ql) > 3 && n.indexOf(q) < 0) continue;
+      var sc = similarity(q, n);
+      if (sc >= 0.42) out.push({ p: p, score: sc });
+    }
+    out.sort(function (a, b) {
+      return b.score - a.score || b.p.recs.length - a.p.recs.length;
+    });
+    return out.slice(0, limit || 8);
+  }
+
+  /* ---------- stav hráče ---------- */
+  function summarize(p) {
+    var recs = p.recs;
+    var maxP = 0,
+      maxPop = 0,
+      raceCount = {},
+      statuses = {},
+      roles = {},
+      bestRole = null;
+    recs.forEach(function (r) {
+      if (r.planety != null && r.planety > maxP) maxP = r.planety;
+      if (r.populace != null && r.populace > maxPop) maxPop = r.populace;
+      if (r.rasa && norm(r.rasa) !== "admin") raceCount[r.rasa] = (raceCount[r.rasa] || 0) + 1;
+      (r.status || []).forEach(function (s) {
+        statuses[s] = (statuses[s] || 0) + 1;
+      });
+      var f = roleOf(r);
+      if (
+        f &&
+        ["vudce", "zastupce", "ministr", "admin", "veteran", "moderator", "ucitel", "rs"].indexOf(f) >= 0
+      ) {
+        roles[f] = (roles[f] || 0) + 1;
+      }
+    });
+    var topRace =
+      Object.keys(raceCount).sort(function (a, b) {
+        return raceCount[b] - raceCount[a];
+      })[0] || null;
+    var topRole =
+      Object.keys(roles).sort(function (a, b) {
+        return roles[b] - roles[a];
+      })[0] || null;
+    return {
+      maxP: maxP,
+      maxPop: maxPop,
+      topRace: topRace,
+      topRole: topRole,
+      statuses: Object.keys(statuses),
+    };
+  }
+
+  /* ---------- sparkline ---------- */
+  var svgSeq = 0;
+  function sparkline(recs) {
+    var pts = recs.filter(function (r) {
+      return r.planety != null || r.populace != null;
+    });
+    if (pts.length < 2) return "";
+    var W = 640,
+      H = 120,
+      P = 8;
+    var maxP =
+      Math.max.apply(
+        null,
+        pts.map(function (r) {
+          return r.planety || 0;
+        }),
+      ) || 1;
+    var maxPop =
+      Math.max.apply(
+        null,
+        pts.map(function (r) {
+          return r.populace || 0;
+        }),
+      ) || 1;
+    function x(i) {
+      return P + (i * (W - 2 * P)) / Math.max(1, pts.length - 1);
+    }
+    function yP(v) {
+      return H - P - ((v || 0) / maxP) * (H - 2 * P);
+    }
+    function yPop(v) {
+      return H - P - ((v || 0) / maxPop) * (H - 2 * P);
+    }
+    var lineP = "",
+      linePop = "",
+      areaP = "";
+    pts.forEach(function (r, i) {
+      lineP += (i ? " L" : "M") + x(i).toFixed(1) + " " + yP(r.planety).toFixed(1);
+      linePop += (i ? " L" : "M") + x(i).toFixed(1) + " " + yPop(r.populace).toFixed(1);
+    });
+    areaP = lineP + " L" + x(pts.length - 1).toFixed(1) + " " + (H - P) + " L" + P + " " + (H - P) + " Z";
+    var id = "g" + ++svgSeq;
+    return (
+      '<svg viewBox="0 0 ' +
+      W +
+      " " +
+      H +
+      '" preserveAspectRatio="none" role="img" aria-label="Vývoj planet a populace">' +
+      "<defs>" +
+      '<linearGradient id="' +
+      id +
+      'a" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="var(--accent)" stop-opacity=".34"/>' +
+      '<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>' +
+      "</linearGradient>" +
+      "</defs>" +
+      '<path d="' +
+      areaP +
+      '" fill="url(#' +
+      id +
+      'a)"/>' +
+      '<path d="' +
+      lineP +
+      '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' +
+      linePop +
+      '" fill="none" stroke="var(--accent2)" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round" opacity=".85" vector-effect="non-scaling-stroke"/>' +
+      "</svg>"
+    );
+  }
+
+  /* ---------- karta hráče ---------- */
+  function playerCard(p) {
+    var s = summarize(p);
+    var last = p.last,
+      lastRole = roleOf(last) || s.topRole;
+    var lastRecTmp = p.recs[p.recs.length - 1] || {};
+    var cls = nickCls(colorRole(lastRecTmp, lastRole));
+    var recs = p.recs;
+    var first = recs[0].vek,
+      lastVek = recs[recs.length - 1].vek;
+    var hasAli = recs.some(function (r) {
+      return r.aliance;
+    });
+    var hasSila = recs.some(function (r) {
+      return r.sila != null;
+    });
+
+    var badges = "";
+    var lastRec = p.recs[p.recs.length - 1] || {};
+    // nahore jen statusy z posledniho veku
+    s.statuses = sortStatuses(lastRec.status || []);
+    lastRole = (lastRec.status || []).indexOf("admin") >= 0 ? "admin" : roleOf(lastRec);
+    s.statuses.forEach(function (st) {
+      if (st === lastRole) return;
+      if (ROLES[st] && ROLES[lastRole] && ROLES[st].label === ROLES[lastRole].label) return;
+      if (STATUSES[st]) badges += statusBadge(st);
+      else if (ROLES[st])
+        badges += '<span class="badge ' + ROLES[st].cls + '">' + ROLES[st].label + "</span>";
+    });
+    if (lastRole)
+      badges += '<span class="badge ' + roleCls(lastRole) + '">' + esc(roleLabel(lastRole)) + "</span>";
+    playedElsewhere(p.nick).forEach(function (k) {
+      badges +=
+        '<button type="button" class="badge game-link r-' +
+        k +
+        '" data-goto="' +
+        k +
+        '" data-nick="' +
+        esc(p.nick) +
+        '"' +
+        ' title="Zobrazit v: ' +
+        GAMES[k].name +
+        '" aria-label="Zobrazit v ' +
+        GAMES[k].name +
+        '">' +
+        GAME_ICON[k] +
+        "</button>";
+    });
+
+    var strip = recs
+      .map(function (r) {
+        var f = roleOf(r);
+        var t = "Věk " + ageLabel(r.vek) + (r.rasa ? " · " + r.rasa : "") + (f ? " · " + roleLabel(f) : "");
+        return '<span class="' + roleCls(f) + '" title="' + esc(t) + '"></span>';
+      })
+      .join("");
+
+    var stats =
+      tile(recs.length, plural(recs.length, "věk", "věky", "věků")) +
+      tile(first + "–" + lastVek, "rozsah") +
+      tile(fmt(s.maxP || null), "max planet") +
+      tile(fmt(s.maxPop || null), "max populace") +
+      tile(s.topRace || "—", "převažující rasa") +
+      (s.topRole ? tile(roleLabel(s.topRole), "nejčastěji") : "") +
+      tile(
+        (function () {
+          var v = recs.filter(function (r) {
+            return r.planety != null;
+          });
+          return v.length
+            ? Math.round(
+                v.reduce(function (a, r) {
+                  return a + r.planety;
+                }, 0) / v.length,
+              )
+            : null;
+        })(),
+        "průměrně planet",
+      );
+
+    var ordered = recs.slice().reverse();
+    if (CARD_SORT.key && CARD_SORT.dir) {
+      ordered.sort(function (a, b) {
+        var va = a[CARD_SORT.key],
+          vb = b[CARD_SORT.key];
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return CARD_SORT.dir > 0 ? vb - va : va - vb;
+      });
+    }
+    var rows = ordered
+      .map(function (r) {
+        var isAdmin = (r.status || []).indexOf("admin") >= 0 || (r.rasa && norm(r.rasa) === "admin");
+        if (r.rasa && norm(r.rasa) === "admin") r.rasa = null;
+        var f = isAdmin ? "admin" : roleOf(r);
+        return (
+          "<tr>" +
+          '<td class="num"><a href="#" data-age="' +
+          r.vek +
+          '" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">' +
+          esc(ageLabel(r.vek)) +
+          "</a></td>" +
+          '<td class="rasa' +
+          (isAdmin ? " admin" : "") +
+          '">' +
+          (r.rasa
+            ? '<a href="#" data-race="' +
+              esc(r.rasa) +
+              '" data-race-age="' +
+              r.vek +
+              '" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">' +
+              esc(r.rasa) +
+              "</a>"
+            : "—") +
+          "</td>" +
+          (hasAli ? '<td class="rasa">' + esc(r.aliance || "—") + "</td>" : "") +
+          "<td>" +
+          (f
+            ? '<span class="rolechip ' + roleCls(f) + '"><i class="dot"></i>' + esc(roleLabel(f)) + "</span>"
+            : '<span class="empty">—</span>') +
+          "</td>" +
+          "<td>" +
+          (sortStatuses(
+            (r.status || []).filter(function (x) {
+              return !(ROLES[x] && f && ROLES[x].label === roleLabel(f));
+            }),
+          )
+            .map(function (x) {
+              if (STATUSES[x])
+                return (
+                  '<img class="st-ico st-img st-' +
+                  x +
+                  '" src="' +
+                  STATUS_IMG[x] +
+                  '" alt="' +
+                  STATUSES[x].label +
+                  '" title="' +
+                  STATUSES[x].label +
+                  '" style="vertical-align:middle;display:inline-block">'
+                );
+              if (ROLES[x])
+                return (
+                  '<span class="rolechip ' +
+                  ROLES[x].cls +
+                  '" style="padding:1px 6px;font-size:10px">' +
+                  ROLES[x].label +
+                  "</span>"
+                );
+              return "";
+            })
+            .join(" ") || '<span class="empty">—</span>') +
+          "</td>" +
+          '<td class="num">' +
+          (isAdmin ? '<span class="empty">—</span>' : fmt(r.planety)) +
+          "</td>" +
+          '<td class="num">' +
+          (isAdmin ? '<span class="empty">—</span>' : fmt(r.populace)) +
+          "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+
+    var chart = sparkline(recs);
+
+    return (
+      '<article class="pcard">' +
+      '<div class="pcard-head">' +
+      '<div class="avatar ' +
+      cls +
+      '">' +
+      esc(initials(p.nick)) +
+      "</div>" +
+      '<div class="head-txt">' +
+      '<h2 class="nick ' +
+      cls +
+      '">' +
+      esc(p.nick) +
+      "</h2>" +
+      '<div class="sub">' +
+      esc(last.rasa || "—") +
+      " · " +
+      recs.length +
+      " " +
+      (recs.length === 1 ? "věk" : recs.length < 5 ? "věky" : "věků") +
+      " · " +
+      ageLabel(first) +
+      "–" +
+      ageLabel(lastVek) +
+      (function () {
+        var sp = spanText(first, lastVek);
+        return sp ? " · " + sp : "";
+      })() +
+      "</div>" +
+      "</div>" +
+      '<div class="badges">' +
+      badges +
+      "</div>" +
+      "</div>" +
+      '<div class="strip">' +
+      strip +
+      "</div>" +
+      '<div class="stats">' +
+      stats +
+      "</div>" +
+      (chart
+        ? '<div class="chart">' +
+          chart +
+          '<div class="chart-legend"><span><i style="background:var(--accent)"></i>planety</span><span><i style="background:var(--accent2)"></i>populace</span></div></div>'
+        : "") +
+      '<div class="tablewrap"><table><thead><tr>' +
+      "<th>Věk</th><th>Rasa</th>" +
+      (hasAli ? "<th>Aliance</th>" : "") +
+      "<th>Funkce</th><th>Status</th>" +
+      '<th class="sortable" data-sort="planety" style="text-align:right;cursor:pointer">Planety' +
+      (CARD_SORT.key === "planety" ? (CARD_SORT.dir > 0 ? " ▲" : " ▼") : "") +
+      "</th>" +
+      '<th class="sortable" data-sort="populace" style="text-align:right;cursor:pointer">Populace' +
+      (CARD_SORT.key === "populace" ? (CARD_SORT.dir > 0 ? " ▲" : " ▼") : "") +
+      "</th>" +
+      "</tr></thead><tbody>" +
+      rows +
+      "</tbody></table></div>" +
+      "</article>"
+    );
+  }
+  function ageInfo(v) {
+    var a = (DATA.ages || []).filter(function (x) {
+      return x.vek === v;
+    })[0];
+    return a || null;
+  }
+  function spanText(firstVek, lastVek) {
+    var a = ageInfo(firstVek),
+      b = ageInfo(lastVek);
+    if (!a || !b || !a.od || !b.do) return "";
+    function p(d) {
+      var m = d.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);
+      return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+    }
+    var s1 = p(a.od),
+      s2 = p(b.do);
+    if (!s1 || !s2 || s2 <= s1) return "";
+    var mes = (s2.getFullYear() - s1.getFullYear()) * 12 + (s2.getMonth() - s1.getMonth());
+    var roky = Math.floor(mes / 12),
+      mm = mes % 12;
+    return (
+      (roky ? roky + " " + (roky === 1 ? "rok" : roky < 5 ? "roky" : "let") : "") +
+      (roky && mm ? " a " : "") +
+      (mm ? mm + " " + (mm === 1 ? "měsíc" : mm < 5 ? "měsíce" : "měsíců") : "")
+    );
+  }
+  function tile(v, label) {
+    return '<div class="stat"><b>' + esc(v) + "</b><span>" + esc(label) + "</span></div>";
+  }
+  function initials(nick) {
+    var clean = String(nick).replace(/[^A-Za-z0-9]/g, "");
+    return (clean.substr(0, 2) || "?")[0].toUpperCase() + (clean.substr(1, 1) || "").toLowerCase();
+  }
+
+  /* ---------- vyhledávání ---------- */
+  var form = document.getElementById("searchForm");
+  var input = document.getElementById("q");
+  var sugBox = document.getElementById("suggest");
+  var results = document.getElementById("results");
+  var sugItems = [],
+    sugSel = -1;
+
+  function termOf(value) {
+    var i = value.lastIndexOf(",");
+    return (i >= 0 ? value.slice(i + 1) : value).trim();
+  }
+  function replaceTerm(value, repl) {
+    var i = value.lastIndexOf(",");
+    var head = i >= 0 ? value.slice(0, i + 1) : "";
+    return head + (head && !head.endsWith(" ") ? " " : "") + repl;
+  }
+
+  function renderSuggest() {
+    var term = termOf(input.value);
+    if (!term) {
+      hideSuggest();
+      return;
+    }
+    var c = candidates(term, 8);
+    sugItems = c;
+    sugSel = -1;
+    if (!c.length) {
+      hideSuggest();
+      return;
+    }
+    var q = norm(term);
+    var html =
+      '<div class="sug-head">Našeptávač · ' + c.length + " " + (c.length === 1 ? "shoda" : "shod") + "</div>";
+    html += c
+      .map(function (it, i) {
+        var p = it.p,
+          f = roleOf(p.last) || null;
+        var n = p.nick,
+          nrm = norm(n),
+          pos = nrm.indexOf(q);
+        var label = esc(n);
+        if (pos >= 0 && q.length >= 1) {
+          // zvýraznění v originálním nicku podle pozice v normalizovaném tvaru
+          var idx = 0,
+            count = 0,
+            start = -1;
+          for (var k = 0; k < n.length && start < 0; k++) {
+            if (norm(n.charAt(k)).length) {
+              if (count === pos) start = k;
+              count++;
+            }
+          }
+          if (start >= 0) {
+            var end = start + 1;
+            while (end < n.length && norm(n.slice(start, end)).length < q.length) end++;
+            label =
+              esc(n.slice(0, start)) + "<mark>" + esc(n.slice(start, end)) + "</mark>" + esc(n.slice(end));
+          }
+        }
+        return (
+          '<button type="button" class="sug" data-nick="' +
+          esc(n) +
+          '" role="option">' +
+          '<i class="sug-dot ' +
+          roleCls(f) +
+          '"></i>' +
+          '<span class="sug-name ' +
+          roleCls(f) +
+          '">' +
+          label +
+          "</span>" +
+          '<span class="sug-meta">' +
+          esc(p.last.rasa || "") +
+          " · věk " +
+          p.last.vek +
+          "</span>" +
+          '<span class="sug-why">' +
+          p.recs.length +
+          " věků</span>" +
+          "</button>"
+        );
+      })
+      .join("");
+    sugBox.innerHTML = html;
+    sugBox.classList.add("on");
+    sugSel = -1;
+  }
+  function hideSuggest() {
+    sugBox.classList.remove("on");
+    sugSel = -1;
+  }
+
+  function selectSug(i) {
+    if (i < 0 || i >= sugItems.length) return;
+    var nick = sugItems[i].p.nick;
+    input.value = replaceTerm(input.value, nick);
+    hideSuggest();
+    submit();
+  }
+
+  function submit() {
+    var raw = input.value.trim();
+    if (!raw) return;
+    if (!list.length) {
+      results.innerHTML = emptyState();
+      return;
+    }
+    var terms = raw
+      .split(",")
+      .map(function (t) {
+        return t.trim();
+      })
+      .filter(Boolean);
+    var exact = [],
+      missing = [],
+      starts = [];
+    terms.forEach(function (t) {
+      var n = norm(t);
+      var hit = byNorm.get(n);
+      if (hit) {
+        if (exact.indexOf(hit) < 0) exact.push(hit);
+        return;
+      }
+      // začátek nicku: hledaný text je začátkem nicku
+      var pre = list
+        .filter(function (p) {
+          return p.nrm.indexOf(n) === 0;
+        })
+        .slice(0, 3);
+      if (pre.length) {
+        pre.forEach(function (p) {
+          if (starts.indexOf(p.nick) < 0) starts.push(p.nick);
+        });
+      } else missing.push(t);
+    });
+
+    var html = "";
+    var all = exact.concat(starts);
+    if (all.length) {
+      html +=
+        '<div class="results-head section-title" style="margin:0 0 -6px">' +
+        all.length +
+        " " +
+        plural(all.length, "hráč", "hráči", "hráčů") +
+        "</div>";
+      html += all
+        .map(function (n) {
+          return playerCard(players.get(n));
+        })
+        .join("");
+    }
+
+    missing.forEach(function (t) {
+      var c = candidates(t, 8);
+      if (c.length) {
+        html +=
+          '<div class="notice"><h3>Nemysleli jste náhodou: „' +
+          esc(t) +
+          "“?</h3>" +
+          '<p>Přesná shoda neexistuje — našel jsem nicky, které znějí nebo vypadají podobně.</p><div class="chips">' +
+          c
+            .map(function (it) {
+              var p = it.p,
+                f = roleOf(p.last);
+              return (
+                '<button type="button" class="chip ' +
+                roleCls(colorRole(p, f)) +
+                '" data-nick="' +
+                esc(p.nick) +
+                '">' +
+                '<i class="dot"></i>' +
+                esc(p.nick) +
+                "<small>věk " +
+                p.last.vek +
+                "</small></button>"
+              );
+            })
+            .join("") +
+          "</div></div>";
+      } else {
+        html +=
+          '<div class="notice"><h3>„' +
+          esc(t) +
+          "“ nikde není</h3><p>Ani podobný nick jsem v archivu nenašel. Zkus jiný tvar jména, nebo kratší část.</p></div>";
+      }
+    });
+
+    results.innerHTML = html;
+    results.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  /* ---------- události ---------- */
+  input.addEventListener("input", renderSuggest);
+  input.addEventListener("focus", function () {
+    if (input.value.trim()) renderSuggest();
+  });
+  input.addEventListener("keydown", function (e) {
+    var open = sugBox.classList.contains("on");
+    if (e.key === "ArrowDown" && open) {
+      e.preventDefault();
+      sugSel = (sugSel + 1) % sugItems.length;
+      paintSel();
+    } else if (e.key === "ArrowUp" && open) {
+      e.preventDefault();
+      sugSel = (sugSel - 1 + sugItems.length) % sugItems.length;
+      paintSel();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && sugSel >= 0 && sugItems[sugSel]) {
+        selectSug(sugSel);
+      } else {
+        hideSuggest();
+        submit();
+      }
+    } else if (e.key === "Tab" && open && sugItems.length) {
+      e.preventDefault();
+      selectSug(0);
+    } else if (e.key === "Escape") {
+      hideSuggest();
+    }
+  });
+  function paintSel() {
+    Array.prototype.forEach.call(sugBox.querySelectorAll(".sug"), function (el, i) {
+      el.classList.toggle("sel", i === sugSel);
+    });
+    var el = sugBox.querySelectorAll(".sug")[sugSel];
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    hideSuggest();
+    submit();
+  });
+  sugBox.addEventListener("click", function (e) {
+    var b = e.target.closest(".sug");
+    if (!b) return;
+    var nick = b.getAttribute("data-nick");
+    input.value = replaceTerm(input.value, nick);
+    hideSuggest();
+    submit();
+  });
+  function openNick(nick) {
+    input.value = nick;
+    hideSuggest();
+    submit();
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
+      t.classList.toggle("active", t.getAttribute("data-view") === "search");
+    });
+    Object.keys(views).forEach(function (k) {
+      views[k].hidden = k !== "search";
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var srt = e.target.closest("[data-sort]");
+    if (srt) {
+      e.preventDefault();
+      var k = srt.getAttribute("data-sort");
+      if (CARD_SORT.key !== k) {
+        CARD_SORT.key = k;
+        CARD_SORT.dir = 1;
+      } else if (CARD_SORT.dir === 1) {
+        CARD_SORT.dir = -1;
+      } else {
+        CARD_SORT.key = null;
+        CARD_SORT.dir = 0;
+      }
+      submit();
+      return;
+    }
+    var ra = e.target.closest("[data-race]");
+    if (ra && !e.target.closest("[data-race-age]")) {
+      e.preventDefault();
+      showRace(ra.getAttribute("data-race"));
+      return;
+    }
+    if (ra) {
+      e.preventDefault();
+      showRace(ra.getAttribute("data-race"));
+      return;
+    }
+    var rv = e.target.closest("[data-race-vek]");
+    if (rv) {
+      e.preventDefault();
+      showRaceAge(rv.getAttribute("data-rasa"), Number(rv.getAttribute("data-race-vek")));
+      return;
+    }
+    var ag = e.target.closest("[data-age]");
+    if (ag) {
+      e.preventDefault();
+      var v2 = Number(ag.getAttribute("data-age"));
+      var rf = ag.getAttribute("data-race-filter");
+      document.querySelector('.tab[data-view="ages"]').click();
+      ageSelect.value = v2;
+      renderAgeChips(v2);
+      AGE_VIEW.race = rf || "";
+      showAge(v2, true);
+      var sel = document.getElementById("ageRace");
+      if (sel && rf) {
+        sel.value = rf;
+        sel.dispatchEvent(new Event("change"));
+      } else renderAgePlayers();
+      return;
+    }
+    var rc = e.target.closest("[data-race]");
+    if (rc) {
+      e.preventDefault();
+      AGE_VIEW.race = rc.getAttribute("data-race");
+      var sel = document.getElementById("ageRace");
+      if (sel) sel.value = AGE_VIEW.race;
+      renderAgePlayers();
+      var box = document.getElementById("agePlayers");
+      if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    var gl = e.target.closest("[data-goto]");
+    if (gl) {
+      e.preventDefault();
+      var k = gl.getAttribute("data-goto"),
+        nick = gl.getAttribute("data-nick");
+      switchGame(k);
+      input.value = nick;
+      submit();
+      return;
+    }
+    // položky našeptávače řeší vlastní handler (doplní jen poslední jméno za čárkou)
+    if (e.target.closest(".sug")) return;
+    var b = e.target.closest("[data-nick]");
+    if (b) {
+      e.preventDefault();
+      openNick(b.getAttribute("data-nick"));
+    }
+  });
+  document.addEventListener("click", function (e) {
+    if (!form.contains(e.target)) hideSuggest();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (
+      e.key === "/" &&
+      document.activeElement !== input &&
+      !/input|textarea|select/i.test(document.activeElement.tagName)
+    ) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+
+  /* ---------- záložky ---------- */
+  var views = {
+    search: document.getElementById("view-search"),
+    ages: document.getElementById("view-ages"),
+    stats: document.getElementById("view-stats"),
+    legend: document.getElementById("view-legend"),
+  };
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
+    tab.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
+        t.classList.remove("active");
+      });
+      tab.classList.add("active");
+      var v = tab.getAttribute("data-view");
+      Object.keys(views).forEach(function (k) {
+        views[k].hidden = k !== v;
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  /* ---------- téma ---------- */
+  var themeBtn = document.getElementById("themeBtn");
+  function setTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    try {
+      localStorage.setItem("sgg-theme", t);
+    } catch (err) {}
+    drawStars();
+  }
+  themeBtn.addEventListener("click", function () {
+    setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
+  (function initTheme() {
+    var saved = null;
+    try {
+      saved = localStorage.getItem("sgg-theme");
+    } catch (err) {}
+    if (!saved)
+      saved =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", saved);
+  })();
+
+  /* ---------- hvězdy ---------- */
+  var cv = document.getElementById("stars");
+  function drawStars() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth,
+      h = window.innerHeight;
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    cv.style.width = w + "px";
+    cv.style.height = h + "px";
+    var ctx = cv.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var light = document.documentElement.getAttribute("data-theme") === "light";
+    var n = Math.round((w * h) / 16000);
+    for (var i = 0; i < n; i++) {
+      var x = Math.random() * w,
+        y = Math.random() * h,
+        r = Math.random() * 1.2 + 0.25,
+        a = Math.random() * 0.55 + 0.15;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 6.2832);
+      ctx.fillStyle = light ? "rgba(30,70,140," + a * 0.5 + ")" : "rgba(200,230,255," + a + ")";
+      ctx.fill();
+    }
+    // pár jasnějších hvězd s křížkem
+    for (var k = 0; k < 7; k++) {
+      var sx = Math.random() * w,
+        sy = Math.random() * h * 0.85,
+        len = Math.random() * 7 + 4;
+      ctx.strokeStyle = light ? "rgba(30,70,140,.18)" : "rgba(160,220,255,.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx - len, sy);
+      ctx.lineTo(sx + len, sy);
+      ctx.moveTo(sx, sy - len);
+      ctx.lineTo(sx, sy + len);
+      ctx.stroke();
+    }
+  }
+  window.addEventListener("resize", function () {
+    clearTimeout(window.__st);
+    window.__st = setTimeout(drawStars, 180);
+  });
+
+  /* ---------- věky ---------- */
+  var ageSelect = document.getElementById("ageSelect");
+  var ageBody = document.getElementById("ageBody");
+  var ageDates = document.getElementById("ageDates");
+  function renderAges() {
+    var ages = (DATA.ages || []).slice().sort(function (a, b) {
+      return b.vek - a.vek;
+    });
+    if (!ages.length) {
+      ageSelect.innerHTML = "<option>—</option>";
+      ageBody.innerHTML =
+        '<div class="notice"><h3>Zatím žádné věky</h3><p>Pro tuhle hru nejsou v datech žádné věky.</p></div>';
+      return;
+    }
+    ageSelect.innerHTML = ages
+      .map(function (a) {
+        var lbl = ageLabel(a.vek);
+        var txt = typeof lbl === "number" ? lbl + ". věk" : String(lbl);
+        return '<option value="' + a.vek + '">' + txt + (a.rasa ? " · " + esc(a.rasa) : "") + "</option>";
+      })
+      .join("");
+    var withData = ages.filter(function (a) {
+      return DATA.records.some(function (r) {
+        return r.vek === a.vek;
+      });
+    });
+    var start = (withData[0] || ages[0]).vek;
+    ageSelect.value = start;
+    renderAgeChips(start);
+    showAge(start);
+  }
+  ageSelect.addEventListener("change", function () {
+    showAge(Number(ageSelect.value));
+    renderAgeChips(Number(ageSelect.value));
+  });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-age]");
+    if (a) {
+      var v = Number(a.getAttribute("data-age"));
+      ageSelect.value = v;
+      renderAgeChips(v);
+      showAge(v);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  });
+
+  var AGE_VIEW = { vek: null, sort: "planety", filter: "", race: "" };
+  var CARD_SORT = { key: null, dir: 0 };
+  function ageRecords(vek) {
+    var out = new Map();
+    DATA.records.forEach(function (r) {
+      if (r.vek !== vek) return;
+      var cur = out.get(r.nick);
+      if (!cur) {
+        out.set(r.nick, r);
+        return;
+      }
+      ["planety", "populace", "sila", "rasa", "funkce", "aliance"].forEach(function (f) {
+        if ((cur[f] == null || cur[f] === "") && r[f] != null && r[f] !== "") cur[f] = r[f];
+      });
+      cur.status = Array.from(new Set((cur.status || []).concat(r.status || [])));
+    });
+    return Array.from(out.values());
+  }
+  function showAge(vek, keepRace) {
+    AGE_VIEW.vek = vek;
+    AGE_VIEW.filter = "";
+    if (!keepRace) AGE_VIEW.race = "";
+    var cb = document.getElementById("ageChips");
+    if (cb) cb.style.display = "";
+    if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "";
+    var age =
+      (DATA.ages || []).filter(function (a) {
+        return a.vek === vek;
+      })[0] || {};
+    if (age.od && age.do) {
+      ageDates.textContent = age.od + " – " + age.do;
+      ageDates.style.display = "";
+    } else {
+      ageDates.style.display = "none";
+    }
+    var recs = ageRecords(vek);
+    if (!recs.length) {
+      ageBody.innerHTML =
+        '<div class="notice"><h3>Věk ' +
+        esc(ageLabel(vek)) +
+        "</h3><p>Pro tento věk nejsou v datech záznamy.</p></div>";
+      return;
+    }
+    var totP = 0,
+      totPop = 0,
+      cntP = 0,
+      raceSet = {};
+    recs.forEach(function (r) {
+      if (r.planety != null) {
+        totP += r.planety;
+        cntP++;
+      }
+      if (r.populace != null) totPop += r.populace;
+      if (r.rasa) raceSet[r.rasa] = 1;
+    });
+    var stats =
+      tile(recs.length, "hráčů") +
+      tile(fmt(totP), "planet celkem") +
+      tile(fmt(totPop), "populace celkem") +
+      tile(cntP ? Math.round(totP / cntP) : "—", "Ø planet na hráče") +
+      tile(Object.keys(raceSet).length || "—", "ras");
+
+    // --- vedení ras
+    var gov = {};
+    recs.forEach(function (r) {
+      var f = roleOf(r);
+      if (!f || ["vudce", "zastupce", "ministr"].indexOf(f) < 0) return;
+      if (!r.rasa) return;
+      gov[r.rasa] = gov[r.rasa] || { vudce: [], zastupce: [], ministr: [] };
+      gov[r.rasa][f].push(r.nick);
+    });
+    var govHtml = Object.keys(gov)
+      .sort(function (a, b) {
+        return a.localeCompare(b, "cs");
+      })
+      .map(function (rasa) {
+        var g = gov[rasa];
+        return (
+          '<div class="gov"><h4>' +
+          esc(rasa) +
+          "</h4>" +
+          govRow("Vůdce", g.vudce, "vudce") +
+          govRow("Zástupce", g.zastupce, "zastupce") +
+          govRow("Ministři", g.ministr, "ministr") +
+          "</div>"
+        );
+      })
+      .join("");
+
+    // --- seřazení ras
+    var byRace = {};
+    recs.forEach(function (r) {
+      if (!r.rasa) return;
+      var x = (byRace[r.rasa] = byRace[r.rasa] || { n: 0, p: 0, pop: 0, cp: 0 });
+      x.n++;
+      if (r.planety != null) {
+        x.p += r.planety;
+        x.cp++;
+      }
+      if (r.populace != null) x.pop += r.populace;
+    });
+    var raceRows = Object.keys(byRace)
+      .map(function (k) {
+        return [k, byRace[k]];
+      })
+      .sort(function (a, b) {
+        return b[1].p - a[1].p;
+      })
+      .map(function (it, i) {
+        var k = it[0],
+          x = it[1];
+        return (
+          '<tr data-race="' +
+          esc(k) +
+          '" style="cursor:pointer"><td class=\'num\'>' +
+          (i + 1) +
+          "</td><td>" +
+          esc(k) +
+          "</td><td class='num'>" +
+          x.n +
+          "</td><td class='num'>" +
+          fmt(x.p) +
+          "</td><td class='num'>" +
+          fmt(x.pop) +
+          "</td><td class='num'>" +
+          (x.cp ? Math.round(x.p / x.cp) : "—") +
+          "</td></tr>"
+        );
+      })
+      .join("");
+    var raceHtml = raceRows
+      ? '<div class="tablewrap" style="max-height:none"><table><thead><tr><th>#</th><th>Rasa</th>' +
+        '<th style="text-align:right">Hráčů</th><th style="text-align:right">Planety</th>' +
+        '<th style="text-align:right">Populace</th><th style="text-align:right">Ø planet</th></tr></thead><tbody>' +
+        raceRows +
+        "</tbody></table></div>"
+      : "";
+
+    // --- hráči podle ras
+    var byRacePlayers = {};
+    recs.forEach(function (r) {
+      if (!r.rasa) return;
+      (byRacePlayers[r.rasa] = byRacePlayers[r.rasa] || []).push(r);
+    });
+    var raceCards = Object.keys(byRacePlayers)
+      .sort(function (a, b) {
+        return a.localeCompare(b, "cs");
+      })
+      .map(function (rasa) {
+        var list = byRacePlayers[rasa]
+          .slice()
+          .sort(function (a, b) {
+            if (a.planety == null) return 1;
+            if (b.planety == null) return -1;
+            return b.planety - a.planety;
+          })
+          .slice(0, 60);
+        return (
+          '<div class="gov"><h4>' +
+          esc(rasa) +
+          " (" +
+          byRacePlayers[rasa].length +
+          ")</h4>" +
+          list
+            .map(function (r, i) {
+              var f = roleOf(r);
+              var stList = Array.from(new Set(r.status || [])).filter(function (x) {
+                return !(ROLES[x] && f && ROLES[x].label === roleLabel(f));
+              });
+              var seenLbl = {},
+                st = "";
+              stList.forEach(function (x) {
+                var m = STATUSES[x] || ROLES[x];
+                if (!m || seenLbl[m.label]) return;
+                seenLbl[m.label] = 1;
+                if (STATUSES[x])
+                  st +=
+                    '<img class="st-ico st-img st-' +
+                    x +
+                    '" src="' +
+                    STATUS_IMG[x] +
+                    '" alt="' +
+                    m.label +
+                    '" title="' +
+                    m.label +
+                    '">';
+                else
+                  st +=
+                    '<span class="rolechip ' +
+                    m.cls +
+                    '" style="padding:1px 6px;font-size:10px">' +
+                    m.label +
+                    "</span>";
+              });
+              return (
+                '<div class="gov-row"><b>' +
+                (i + 1) +
+                ".</b><span>" +
+                '<a href="#" data-nick="' +
+                esc(r.nick) +
+                '" class="' +
+                roleCls(colorRole(r, f)) +
+                '" style="text-decoration:none;font-weight:600">' +
+                esc(r.nick) +
+                "</a>" +
+                (f
+                  ? '<span class="rolechip ' +
+                    roleCls(f) +
+                    '" style="padding:1px 6px;font-size:10px">' +
+                    esc(roleLabel(f)) +
+                    "</span>"
+                  : "") +
+                st +
+                '<span style="margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:11px">' +
+                fmt(r.planety) +
+                "</span></span></div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      })
+      .join("");
+
+    // --- statusy
+    var stGroups = {};
+    recs.forEach(function (r) {
+      (r.status || []).forEach(function (s) {
+        (stGroups[s] = stGroups[s] || []).push(r.nick);
+      });
+    });
+    var stHtml = Object.keys(stGroups)
+      .map(function (s) {
+        var meta = STATUSES[s] || ROLES[s] || { label: s, cls: "r-obcan" };
+        return (
+          '<div class="gov"><h4>' +
+          esc(meta.label) +
+          " (" +
+          stGroups[s].length +
+          ')</h4><div class="gov-row"><span>' +
+          stGroups[s]
+            .sort(function (a, b) {
+              return a.localeCompare(b, "cs");
+            })
+            .map(function (n) {
+              return (
+                '<a href="#" data-nick="' +
+                esc(n) +
+                '" class="rolechip ' +
+                meta.cls +
+                '" style="text-decoration:none"><i class="dot"></i>' +
+                esc(n) +
+                "</a>"
+              );
+            })
+            .join("") +
+          "</span></div></div>"
+        );
+      })
+      .join("");
+
+    ageBody.innerHTML =
+      '<div class="stats" style="margin:0 0 6px">' +
+      stats +
+      "</div>" +
+      (govHtml
+        ? '<div class="section-title">Vedení ras</div><div class="gov-grid">' + govHtml + "</div>"
+        : "") +
+      (raceCards
+        ? '<div class="section-title">Hráči podle ras</div><div class="gov-grid">' + raceCards + "</div>"
+        : "") +
+      (raceHtml ? '<div class="section-title">Seřazení ras</div>' + raceHtml : "") +
+      '<div class="section-title">Hráči</div>' +
+      '<div class="toolbar" style="margin-bottom:12px">' +
+      '<input id="ageFilter" type="text" placeholder="filtr nicku…" style="flex:1; min-width:180px; padding:11px 14px; border-radius:13px; border:1px solid var(--line); background:var(--panel); color:var(--txt); font-size:14px">' +
+      '<select id="ageRace"><option value="">všechny rasy</option></select>' +
+      '<select id="ageSort">' +
+      '<option value="planety">podle planet</option>' +
+      '<option value="populace">podle populace</option>' +
+      '<option value="sila">podle síly</option>' +
+      '<option value="nick">podle abecedy</option>' +
+      "</select>" +
+      '<span class="kbd" id="ageCount"></span>' +
+      "</div>" +
+      '<div class="tablewrap" id="agePlayers"></div>' +
+      (stHtml ? '<div class="section-title">Statusy</div><div class="gov-grid">' + stHtml + "</div>" : "");
+
+    var fi = document.getElementById("ageFilter");
+    fi.value = "";
+    fi.addEventListener("input", function () {
+      AGE_VIEW.filter = this.value;
+      renderAgePlayers();
+    });
+    var rs = document.getElementById("ageRace");
+    var raceList = Object.keys(raceSet).sort(function (a, b) {
+      return a.localeCompare(b, "cs");
+    });
+    rs.innerHTML =
+      '<option value="">všechny rasy</option>' +
+      raceList
+        .map(function (k) {
+          return '<option value="' + esc(k) + '">' + esc(k) + "</option>";
+        })
+        .join("");
+    rs.addEventListener("change", function () {
+      AGE_VIEW.race = this.value;
+      renderAgePlayers();
+    });
+    var so = document.getElementById("ageSort");
+    so.value = AGE_VIEW.sort;
+    so.addEventListener("change", function () {
+      AGE_VIEW.sort = this.value;
+      renderAgePlayers();
+    });
+    renderAgePlayers();
+  }
+  function renderAgePlayers() {
+    var box = document.getElementById("agePlayers");
+    if (!box || AGE_VIEW.vek == null) return;
+    var recs = ageRecords(AGE_VIEW.vek);
+    var q = (AGE_VIEW.filter || "").toLowerCase();
+    if (q)
+      recs = recs.filter(function (r) {
+        return r.nick.toLowerCase().indexOf(q) >= 0;
+      });
+    if (AGE_VIEW.race)
+      recs = recs.filter(function (r) {
+        return r.rasa === AGE_VIEW.race;
+      });
+    var sort = AGE_VIEW.sort;
+    recs.sort(function (a, b) {
+      if (sort === "nick") return a.nick.localeCompare(b.nick, "cs");
+      var va = a[sort],
+        vb = b[sort];
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return vb - va;
+    });
+    var cnt = document.getElementById("ageCount");
+    if (cnt) cnt.textContent = recs.length + " hráčů";
+    box.innerHTML =
+      "<table><thead><tr><th>#</th><th>Hráč</th><th>Rasa</th><th>Funkce</th>" +
+      "<th style='text-align:right'>Planety</th><th style='text-align:right'>Populace</th>" +
+      "<th style='text-align:right'>Síla</th></tr></thead><tbody>" +
+      recs
+        .map(function (r, i) {
+          var f = roleOf(r);
+          return (
+            "<tr><td class='num'>" +
+            (i + 1) +
+            "</td>" +
+            '<td><a href="#" data-nick="' +
+            esc(r.nick) +
+            '" class="' +
+            roleCls(colorRole(r, f)) +
+            '" style="text-decoration:none">' +
+            esc(r.nick) +
+            "</a></td>" +
+            '<td class="rasa">' +
+            esc(r.rasa || "—") +
+            "</td>" +
+            "<td>" +
+            (f
+              ? '<span class="rolechip ' +
+                roleCls(f) +
+                '"><i class="dot"></i>' +
+                esc(roleLabel(f)) +
+                "</span>"
+              : '<span class="empty">—</span>') +
+            " " +
+            (r.status || [])
+              .map(function (x) {
+                if (STATUSES[x])
+                  return (
+                    '<img class="st-ico st-img st-' +
+                    x +
+                    '" src="' +
+                    STATUS_IMG[x] +
+                    '" alt="' +
+                    STATUSES[x].label +
+                    '" title="' +
+                    STATUSES[x].label +
+                    '" style="vertical-align:middle;display:inline-block">'
+                  );
+                if (ROLES[x])
+                  return (
+                    '<span class="rolechip ' +
+                    ROLES[x].cls +
+                    '" style="padding:1px 6px;font-size:10px;margin-left:2px">' +
+                    ROLES[x].label +
+                    "</span>"
+                  );
+                return "";
+              })
+              .join("") +
+            "</td>" +
+            "<td class='num'>" +
+            fmt(r.planety) +
+            "</td><td class='num'>" +
+            fmt(r.populace) +
+            "</td><td class='num'>" +
+            fmt(r.sila) +
+            "</td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table>";
+  }
+  function renderAgeChips(active) {
+    var box = document.getElementById("ageChips");
+    if (!box) return;
+    var ages = (DATA.ages || []).slice().sort(function (a, b) {
+      return b.vek - a.vek;
+    });
+    box.innerHTML = ages
+      .map(function (a) {
+        var lbl = ageLabel(a.vek);
+        var t = typeof lbl === "number" ? lbl + "." : String(lbl);
+        var on = a.vek === active ? ' style="border-color:currentColor;background:var(--hover)"' : "";
+        return (
+          '<button type="button" class="chip" data-age="' + a.vek + '"' + on + ">" + esc(t) + "</button>"
+        );
+      })
+      .join("");
+  }
+  function showRaceAge(rasa, vek) {
+    document.querySelector('.tab[data-view="ages"]').click();
+    var cb = document.getElementById("ageChips");
+    if (cb) cb.style.display = "none";
+    if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "none";
+    ageDates.style.display = "none";
+    var recs = DATA.records.filter(function (r) {
+      return r.vek === vek && r.rasa === rasa;
+    });
+    var seen = {},
+      uniq = [];
+    recs.forEach(function (r) {
+      if (seen[r.nick]) {
+        var cur = seen[r.nick];
+        ["planety", "populace", "funkce"].forEach(function (f) {
+          if (cur[f] == null && r[f] != null) cur[f] = r[f];
+        });
+        cur.status = Array.from(new Set((cur.status || []).concat(r.status || [])));
+        return;
+      }
+      seen[r.nick] = r;
+      uniq.push(r);
+    });
+    uniq.sort(function (a, b) {
+      if (a.planety == null) return 1;
+      if (b.planety == null) return -1;
+      return b.planety - a.planety;
+    });
+    var totP = 0,
+      cp = 0,
+      totPop = 0;
+    uniq.forEach(function (r) {
+      if (r.planety != null) {
+        totP += r.planety;
+        cp++;
+      }
+      if (r.populace != null) totPop += r.populace;
+    });
+    var rows = uniq
+      .map(function (r, i) {
+        var f = (r.status || []).indexOf("admin") >= 0 ? "admin" : roleOf(r);
+        return (
+          "<tr><td class='num'>" +
+            (i + 1) +
+            "</td>" +
+            "<td><a href='#' data-nick='" +
+            esc(r.nick) +
+            "' class='" +
+            roleCls(colorRole(r, f)) +
+            "' style='text-decoration:none;font-weight:600'>" +
+            esc(r.nick) +
+            "</a></td>" +
+            "<td>" +
+            (f
+              ? '<span class="rolechip ' +
+                roleCls(f) +
+                '"><i class="dot"></i>' +
+                esc(roleLabel(f)) +
+                "</span>"
+              : '<span class="empty">—</span>') +
+            "</td>" +
+            "<td>" +
+            sortStatuses(r.status)
+              .map(function (x) {
+                if (STATUSES[x])
+                  return (
+                    '<img class="st-ico st-img st-' +
+                    x +
+                    '" src="' +
+                    STATUS_IMG[x] +
+                    '" alt="' +
+                    STATUSES[x].label +
+                    '" title="' +
+                    STATUSES[x].label +
+                    '" style="vertical-align:middle;display:inline-block">'
+                  );
+                if (ROLES[x])
+                  return (
+                    '<span class="rolechip ' +
+                    ROLES[x].cls +
+                    '" style="padding:1px 6px;font-size:10px">' +
+                    ROLES[x].label +
+                    "</span>"
+                  );
+                return "";
+              })
+              .join(" ") ||
+          '<span class="empty">—</span>' +
+            "</td>" +
+            "<td class='num'>" +
+            fmt(r.planety) +
+            "</td><td class='num'>" +
+            fmt(r.populace) +
+            "</td></tr>"
+        );
+      })
+      .join("");
+    ageBody.innerHTML =
+      '<div class="hero" style="text-align:left;max-width:none;margin-bottom:10px">' +
+      '<p style="margin:0 0 6px"><a href="#" data-race="' +
+      esc(rasa) +
+      '" style="color:var(--accent);text-decoration:none">← ' +
+      esc(rasa) +
+      "</a></p>" +
+      '<h1 style="font-size:clamp(22px,2.8vw,32px)">' +
+      esc(rasa) +
+      " — " +
+      esc(ageLabel(vek)) +
+      ". věk</h1></div>" +
+      '<div class="stats" style="margin:0 0 16px">' +
+      tile(uniq.length, "hráčů") +
+      tile(fmt(totP), "planet") +
+      tile(fmt(totPop), "populace") +
+      tile(cp ? Math.round(totP / cp) : null, "průměrně planet") +
+      "</div>" +
+      '<div class="tablewrap" style="max-height:none"><table><thead><tr><th>#</th><th>Hráč</th><th>Funkce</th><th>Status</th>' +
+      '<th style="text-align:right">Planety</th><th style="text-align:right">Populace</th></tr></thead><tbody>' +
+      (rows || "<tr><td colspan='6'>Žádní hráči.</td></tr>") +
+      "</tbody></table></div>";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function showRace(rasa) {
+    document.querySelector('.tab[data-view="ages"]').click();
+    ageDates.style.display = "none";
+    var chipBox = document.getElementById("ageChips");
+    if (chipBox) chipBox.style.display = "none";
+    if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "none";
+    var byAge = {};
+    DATA.records.forEach(function (r) {
+      if (r.rasa !== rasa) return;
+      var a = (byAge[r.vek] = byAge[r.vek] || {
+        n: 0,
+        p: 0,
+        pop: 0,
+        vudce: [],
+        zastupce: [],
+        ministr: [],
+        cp: 0,
+      });
+      a.n++;
+      if (r.planety != null) {
+        a.p += r.planety;
+        a.cp++;
+      }
+      if (r.populace != null) a.pop += r.populace;
+      var f = (r.status || []).indexOf("admin") >= 0 ? "admin" : roleOf(r);
+      if (f === "vudce") a.vudce.push(r.nick);
+      if (f === "zastupce") a.zastupce.push(r.nick);
+      if (f === "ministr") a.ministr.push(r.nick);
+    });
+    var veky = Object.keys(byAge)
+      .map(Number)
+      .sort(function (a, b) {
+        return b - a;
+      });
+    if (!veky.length) {
+      ageBody.innerHTML = '<div class="notice"><h3>' + esc(rasa) + "</h3><p>Žádná data.</p></div>";
+      return;
+    }
+    var tot = { n: 0, p: 0, pop: 0 };
+    veky.forEach(function (v) {
+      tot.n += byAge[v].n;
+      tot.p += byAge[v].p;
+      tot.pop += byAge[v].pop;
+    });
+    var rows = veky
+      .map(function (v) {
+        var a = byAge[v];
+        function chips(arr, role) {
+          return arr.length
+            ? arr
+                .map(function (n) {
+                  return (
+                    '<a href="#" data-nick="' +
+                    esc(n) +
+                    '" class="rolechip ' +
+                    roleCls(role) +
+                    '" style="text-decoration:none"><i class="dot"></i>' +
+                    esc(n) +
+                    "</a>"
+                  );
+                })
+                .join("")
+            : '<span class="empty">—</span>';
+        }
+        return (
+          "<tr><td class='num'><a href='#' data-age='" +
+          v +
+          "' style='color:inherit'>" +
+          esc(ageLabel(v)) +
+          "</a></td>" +
+          "<td class='num'>" +
+          a.n +
+          "</td><td class='num'>" +
+          fmt(a.p) +
+          "</td><td class='num'>" +
+          fmt(a.pop) +
+          "</td>" +
+          "<td>" +
+          chips(a.vudce, "vudce") +
+          "</td><td>" +
+          chips(a.zastupce, "zastupce") +
+          "</td><td>" +
+          chips(a.ministr, "ministr") +
+          "</td></tr>"
+        );
+      })
+      .join("");
+    ageBody.innerHTML =
+      '<div class="hero" style="text-align:left;max-width:none;margin-bottom:10px"><h1 style="font-size:clamp(24px,3vw,34px)">' +
+      esc(rasa) +
+      "</h1>" +
+      "<p>Statistiky rasy napříč věky</p></div>" +
+      '<div class="chips" style="margin:0 0 16px">' +
+      veky
+        .map(function (v) {
+          return (
+            '<button type="button" class="chip" data-race-vek="' +
+            v +
+            '" data-rasa="' +
+            esc(rasa) +
+            '">' +
+            esc(ageLabel(v)) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>" +
+      '<div class="stats" style="margin:0 0 18px">' +
+      tile(veky.length, "věků") +
+      tile(tot.n, "záznamů hráčů") +
+      tile(fmt(tot.p), "planet celkem") +
+      tile(fmt(tot.pop), "populace celkem") +
+      tile(Math.round(tot.p / (tot.n || 1)), "Ø planet na hráče") +
+      "</div>" +
+      '<div class="tablewrap" style="max-height:none"><table><thead><tr><th>Věk</th><th style="text-align:right">Hráčů</th>' +
+      '<th style="text-align:right">Planety</th><th style="text-align:right">Populace</th><th>Vůdce</th><th>Zástupce</th><th>Ministři</th></tr></thead><tbody>' +
+      rows +
+      "</tbody></table></div>";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function govRow(label, arr, role) {
+    arr = arr || [];
+    if (!arr.length)
+      return '<div class="gov-row"><b>' + esc(label) + '</b><span class="empty">—</span></div>';
+    return (
+      '<div class="gov-row"><b>' +
+      esc(label) +
+      "</b><span>" +
+      arr
+        .map(function (n) {
+          return (
+            '<a href="#" data-nick="' +
+            esc(n) +
+            '" class="rolechip ' +
+            roleCls(role) +
+            '" style="text-decoration:none"><i class="dot"></i>' +
+            esc(n) +
+            "</a>"
+          );
+        })
+        .join("") +
+      "</span></div>"
+    );
+  }
+  function govRowOld(label, arr, role) {
+    var inner = arr.length
+      ? arr
+          .map(function (n) {
+            return '<span class="rolechip ' + roleCls(role) + '"><i class="dot"></i>' + esc(n) + "</span>";
+          })
+          .join("")
+      : '<span class="empty">—</span>';
+    return '<div class="gov-row"><b>' + label + "</b><span>" + inner + "</span></div>";
+  }
+
+  /* ---------- legenda ---------- */
+  function renderLegend() {
+    var items = [
+      ["admin", "Admin", "#01baff", "admin hry — od určitého věku bez planety"],
+      ["vudce", "Vůdce", "#ffff00", "hlava rasy"],
+      ["zastupce", "Zástupce", "#ffffff", "druhý v čele rasy"],
+      ["ministr", "Ministr", "#00aa00", "člen vlády rasy"],
+      ["veteran", "Veterán", "#ff8400", "dlouholetý hráč"],
+      ["moderator", "Moderátor", "#cd5acf", "dohled nad chatem a fórem"],
+      ["ucitel", "Učitel", "#ff9966", "pomáhá nováčkům"],
+      ["novacek", "Nováček", "#f596d5", "nový hráč"],
+      ["rs", "Člen rady starších", "#f0e68c", "rada starších"],
+      ["obcan", "Občan", "#626cc6", "běžný hráč"],
+      ["vyhnanec", "Vyhnanec", "#8d8d8d", "vykázaný hráč"],
+    ];
+    var html = items
+      .map(function (it) {
+        return (
+          '<div class="legend-item ' +
+          roleCls(it[0]) +
+          '"><i class="swatch"></i><div><b>' +
+          it[1] +
+          "</b><small><code>" +
+          it[2] +
+          "</code> · " +
+          it[3] +
+          "</small></div></div>"
+        );
+      })
+      .join("");
+    html +=
+      '<div class="legend-item r-platinum"><img class="st-ico st-platinum" src="' +
+      STATUS_IMG.platinum +
+      '" alt="Platinum" style="margin-top:3px"><div><b>Platinum</b><small><code>#cfe8ff</code> · placený status</small></div></div>';
+    html +=
+      '<div class="legend-item r-gold"><img class="st-ico st-gold" src="' +
+      STATUS_IMG.gold +
+      '" alt="Gold" style="margin-top:2px"><div><b>Gold</b><small><code>#ffcf4d</code> · placený status</small></div></div>';
+    document.getElementById("legendGrid").innerHTML = html;
+  }
+
+  /* ---------- ikonky her ---------- */
+  var GAME_ICON = {
+    sg1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 22.4 L12 8.4 L22.4 22.4 L14.3 22.4 L16.7 19 L12 13 L7.3 19 L9.7 22.4 Z"/><circle cx="12" cy="4.6" r="3.4"/><circle cx="12" cy="4.6" r="1.5"/></svg>',
+    web: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><path d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21M5.6 5.6l2.4 2.4M16 16l2.4 2.4M18.4 5.6L16 8M8 16l-2.4 2.4"/></svg>',
+    arch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.2h11M6.5 20.8h11"/><path d="M8.2 3.2c0 4 3.8 5.6 3.8 8.8 0-3.2 3.8-4.8 3.8-8.8"/><path d="M8.2 20.8c0-4 3.8-5.6 3.8-8.8 0 3.2 3.8 4.8 3.8 8.8"/></svg>',
+    sga: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 16c3.9.2 7.2-1.9 9.4-5.6"/><path d="M6.4 16c4.6-.9 7.8-3.7 9.4-7.4"/><path d="M8.3 12.6c2.6.1 5-1.2 6.6-3.6"/></svg>',
+  };
+  var nickSets = {};
+  function nickSet(k) {
+    if (!nickSets[k]) {
+      var st = new Set(),
+        d = GAMES[k].data;
+      if (d && d.records)
+        d.records.forEach(function (r) {
+          if (r.nick) st.add(norm(r.nick));
+        });
+      nickSets[k] = st;
+    }
+    return nickSets[k];
+  }
+  function playedElsewhere(nick) {
+    var out = [],
+      nk = norm(nick);
+    Object.keys(GAMES).forEach(function (k) {
+      if (k !== current && nickSet(k).has(nk)) out.push(k);
+    });
+    return out;
+  }
+
+  /* ---------- pomocné převody hodnot ---------- */
+  function txt(el) {
+    return el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "";
+  }
+  function num(v) {
+    if (v == null) return null;
+    var s = String(v)
+      .replace(/\u00a0/g, " ")
+      .replace(/[\s,]/g, "")
+      .replace(/\.$/, "");
+    return /^-?\d+$/.test(s) ? parseInt(s, 10) : null;
+  }
+  function clean(v) {
+    var t = (v || "").trim();
+    return t === "" || t === "-" || t === "—" || t === "?" || t === "–" ? null : t;
+  }
+
+  var STATUS_ORDER = {
+    platinum: 0,
+    gold: 1,
+    admin: 2,
+    rs: 3,
+    veteran: 4,
+    moderator: 5,
+    ucitel: 6,
+    novacek: 7,
+  };
+  function sortStatuses(arr) {
+    return Array.from(new Set(arr || [])).sort(function (a, b) {
+      var x = STATUS_ORDER[a] === undefined ? 9 : STATUS_ORDER[a],
+        y = STATUS_ORDER[b] === undefined ? 9 : STATUS_ORDER[b];
+      return x - y;
+    });
+  }
+
+  /* ---------- nápověda ---------- */
+  var helpModal = document.getElementById("helpModal");
+  document.getElementById("helpBtn").addEventListener("click", function () {
+    helpModal.classList.add("on");
+  });
+  document.getElementById("helpClose").addEventListener("click", function () {
+    helpModal.classList.remove("on");
+  });
+  helpModal.addEventListener("click", function (e) {
+    if (e.target === helpModal) helpModal.classList.remove("on");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") helpModal.classList.remove("on");
+  });
+
+  /* ---------- statistiky ---------- */
+  function computeStats() {
+    var byAge = {};
+    DATA.records.forEach(function (r) {
+      (byAge[r.vek] = byAge[r.vek] || []).push(r);
+    });
+    var roleCount = {},
+      raceRole = {},
+      firstP = {},
+      firstPop = {},
+      raceFirst = {};
+    Object.keys(byAge).forEach(function (v) {
+      var recs = byAge[v],
+        best = null,
+        bestPop = null,
+        raceP = {};
+      recs.forEach(function (r) {
+        var f = roleOf(r);
+        if (f) {
+          roleCount[f] = roleCount[f] || {};
+          roleCount[f][r.nick] = (roleCount[f][r.nick] || 0) + 1;
+          if (r.rasa) {
+            raceRole[r.rasa] = raceRole[r.rasa] || {};
+            raceRole[r.rasa][f] = raceRole[r.rasa][f] || {};
+            raceRole[r.rasa][f][r.nick] = (raceRole[r.rasa][f][r.nick] || 0) + 1;
+          }
+        }
+        if (r.planety != null) {
+          if (!best || r.planety > best.planety) best = r;
+          if (r.rasa) raceP[r.rasa] = (raceP[r.rasa] || 0) + r.planety;
+        }
+        if (r.populace != null && (!bestPop || r.populace > bestPop.populace)) bestPop = r;
+      });
+      if (best) firstP[best.nick] = (firstP[best.nick] || 0) + 1;
+      if (bestPop) firstPop[bestPop.nick] = (firstPop[bestPop.nick] || 0) + 1;
+      var rk = Object.keys(raceP).sort(function (a, b) {
+        return raceP[b] - raceP[a];
+      })[0];
+      if (rk) raceFirst[rk] = (raceFirst[rk] || 0) + 1;
+    });
+    return {
+      roleCount: roleCount,
+      raceRole: raceRole,
+      firstP: firstP,
+      firstPop: firstPop,
+      raceFirst: raceFirst,
+      ages: Object.keys(byAge).length,
+    };
+  }
+  function topList(obj, limit) {
+    return Object.keys(obj || {})
+      .map(function (k) {
+        return [k, obj[k]];
+      })
+      .sort(function (a, b) {
+        return b[1] - a[1] || a[0].localeCompare(b[0], "cs");
+      })
+      .slice(0, limit || 10);
+  }
+  function rankTable(title, rows, unit) {
+    if (!rows.length) return "";
+    return (
+      '<div class="gov"><h4>' +
+      esc(title) +
+      "</h4>" +
+      rows
+        .map(function (it, i) {
+          return (
+            '<div class="gov-row"><b>' +
+            (i + 1) +
+            ".</b><span>" +
+            '<a href="#" data-nick="' +
+            esc(it[0]) +
+            '" class="rolechip r-obcan" style="border:0;background:none;padding:0;text-decoration:none"><i class="dot"></i>' +
+            esc(it[0]) +
+            "</a>" +
+            '<span style="margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:12px">' +
+            it[1] +
+            "×</span></span></div>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+  function renderStats() {
+    var body = document.getElementById("statsBody");
+    if (!body) return;
+    if (!DATA.records.length) {
+      body.innerHTML = '<div class="notice"><h3>Zatím žádná data</h3></div>';
+      return;
+    }
+    var st = computeStats();
+    var roleBlocks = [
+      "vudce",
+      "zastupce",
+      "ministr",
+      "admin",
+      "moderator",
+      "veteran",
+      "ucitel",
+      "rs",
+      "novacek",
+    ]
+      .map(function (f) {
+        var rows = topList(st.roleCount[f], 10);
+        if (!rows.length) return "";
+        return (
+          '<div class="gov"><h4>' +
+          esc(roleLabel(f)) +
+          " — nejčastěji</h4>" +
+          rows
+            .map(function (it, i) {
+              return (
+                '<div class="gov-row"><b>' +
+                (i + 1) +
+                ".</b><span>" +
+                '<a href="#" data-nick="' +
+                esc(it[0]) +
+                '" class="rolechip ' +
+                roleCls(f) +
+                '" style="text-decoration:none"><i class="dot"></i>' +
+                esc(it[0]) +
+                "</a>" +
+                '<span style="margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:12px">' +
+                it[1] +
+                "×</span></span></div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      })
+      .join("");
+
+    var firstBlocks =
+      rankTable("Nejčastěji 1. v planetách", topList(st.firstP, 10)) +
+      rankTable("Nejčastěji 1. v populaci", topList(st.firstPop, 10)) +
+      rankTable("Rasa nejčastěji první", topList(st.raceFirst, 10));
+
+    var raceBlocks = Object.keys(st.raceRole)
+      .sort(function (a, b) {
+        return a.localeCompare(b, "cs");
+      })
+      .map(function (rasa) {
+        var rr = st.raceRole[rasa];
+        var lines = ["vudce", "zastupce", "ministr"]
+          .map(function (f) {
+            var t = topList(rr[f], 1)[0];
+            if (!t) return "";
+            return (
+              '<div class="gov-row"><b>' +
+              esc(roleLabel(f)) +
+              '</b><span><span class="rolechip ' +
+              roleCls(f) +
+              '">' +
+              '<i class="dot"></i>' +
+              esc(t[0]) +
+              '</span><span style="margin-left:6px;color:var(--muted);font-size:11px">' +
+              t[1] +
+              "×</span></span></div>"
+            );
+          })
+          .join("");
+        var first = st.raceFirst[rasa] || 0;
+        return (
+          '<div class="gov"><h4>' +
+          esc(rasa) +
+          "</h4>" +
+          lines +
+          '<div class="gov-row"><b>První</b><span>' +
+          first +
+          "×</span></div></div>"
+        );
+      })
+      .join("");
+
+    body.innerHTML =
+      '<div class="stats" style="margin:0 0 18px">' +
+      tile(st.ages, "věků") +
+      tile(players.size, "hráčů") +
+      tile(DATA.records.length, "záznamů") +
+      "</div>" +
+      '<div class="section-title">Funkce — kdo jich měl nejvíc</div><div class="gov-grid">' +
+      roleBlocks +
+      "</div>" +
+      '<div class="section-title">První místa</div><div class="gov-grid">' +
+      firstBlocks +
+      "</div>" +
+      '<div class="section-title">Rasy</div><div class="gov-grid">' +
+      raceBlocks +
+      "</div>";
+  }
+
+  /* ---------- start ---------- */
+  function updateHeader() {
+    var g = GAMES[current],
+      nAges = (DATA.ages || []).length;
+    document.getElementById("dataLine").textContent = DATA.records.length
+      ? g.name +
+        " · " +
+        nAges +
+        " " +
+        plural(nAges, "věk", "věky", "věků") +
+        " · " +
+        players.size +
+        " " +
+        plural(players.size, "hráč", "hráči", "hráčů") +
+        (window.innerWidth < 520
+          ? ""
+          : " · " + DATA.records.length + " " + plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
+      : "archiv " + g.name + " je prázdný";
+    document.getElementById("demoFlag").innerHTML = DATA.records.length
+      ? ""
+      : '<span class="demo-flag">bez dat</span>';
+    document.getElementById("stamp").textContent = "v1.5 · build 2026-11-28";
+    var src = document.getElementById("srcLink");
+    if (src) {
+      src.href = g.url;
+      src.textContent = g.url.replace("https://www.", "");
+    }
+    document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
+    document.getElementById("gameSga").classList.toggle("active", current === "sga");
+    document.getElementById("gameArch").classList.toggle("active", current === "arch");
+    document.getElementById("gameWeb").classList.toggle("active", current === "web");
+  }
+  function emptyState() {
+    var g = GAMES[current];
+    return (
+      '<div class="notice"><h3>Archiv ' +
+      g.name +
+      " je zatím prázdný</h3>" +
+      "<p>Pro tuhle hru nejsou v souboru <code>data/archiv.json</code> žádná data.</p></div>"
+    );
+  }
+  function refresh() {
+    if (DATA.records && DATA.records.length) {
+      var r = document.getElementById("results");
+      if (r && /je zatím prázdný/.test(r.textContent)) r.innerHTML = "";
+    }
+    AGE_LABELS = {};
+    (DATA.ages || []).forEach(function (a) {
+      if (a && a.vek != null) AGE_LABELS[a.vek] = a.label != null ? a.label : a.vek;
+    });
+    buildIndex();
+    renderAges();
+    renderStats();
+    updateHeader();
+    if (!DATA.records.length) results.innerHTML = emptyState();
+  }
+  function switchGame(k, quiet) {
+    if (!GAMES[k]) return;
+    current = k;
+    DATA = GAMES[k].data || emptyData();
+    if (!quiet) {
+      input.value = "";
+      results.innerHTML = "";
+    }
+    refresh();
+    if (!quiet) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  document.getElementById("gameSg1").addEventListener("click", function () {
+    switchGame("sg1");
+  });
+  document.getElementById("gameSga").addEventListener("click", function () {
+    switchGame("sga");
+  });
+  document.getElementById("gameArch").addEventListener("click", function () {
+    switchGame("arch");
+  });
+  document.getElementById("gameWeb").addEventListener("click", function () {
+    switchGame("web");
+  });
+  document.querySelector(".brand").addEventListener("click", function () {
+    document.querySelector('.tab[data-view="search"]').click();
+    input.value = "";
+    results.innerHTML = "";
+    hideSuggest();
+    AGE_VIEW = { vek: null, sort: "planety", filter: "", race: "" };
+    CARD_SORT = { key: null, dir: 0 };
+    var cb = document.getElementById("ageChips");
+    if (cb) cb.style.display = "";
+    if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  DATA = GAMES[current].data || emptyData();
+
+  refresh();
+  renderLegend();
+  drawStars();
+
+  // veřejné API pro konzoli
+  window.SGG = { players: players, data: DATA, search: submit };
+
+  /* ---------- načtení archivu z data/archiv.json ---------- */
+  var GAME_KEYS = ["sg1", "sga", "arch", "web"];
+  // prostý JSON; GitHub Pages ho sám servíruje s gzip/brotli
+  var DATA_URL = "data/archiv.json";
+
+  function applyArchive(archive) {
+    GAME_KEYS.forEach(function (k) {
+      if (archive[k]) {
+        GAMES[k].data = {
+          meta: { source: "archiv.json" },
+          ages: archive[k].ages,
+          records: archive[k].records,
+        };
+        nickSets[k] = null;
+      }
+    });
+    if (GAMES.sg1.data && !(DATA.records && DATA.records.length)) {
+      DATA = GAMES.sg1.data;
+      current = "sg1";
+      ["gameSg1", "gameSga", "gameArch", "gameWeb"].forEach(function (id, i) {
+        var b = document.getElementById(id);
+        if (b) b.classList.toggle("active", i === 0);
+      });
+    }
+    refresh();
+  }
+
+  fetch(DATA_URL)
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(applyArchive)
+    .catch(function (err) {
+      var line = document.getElementById("dataLine");
+      if (line) line.textContent = "archiv se nepodařilo načíst (" + err.message + ")";
+      console.error("Načtení " + DATA_URL + " selhalo:", err);
+    });
+})();

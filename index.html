@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="cs" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SGG Archiv — věky, hráči, vlády</title>
+    <meta
+      name="description"
+      content="Prohledávej hráče Stargate Game napříč věky — nick, rasa, vláda, planety, populace a statusy."
+    />
+    <link rel="stylesheet" href="css/style.css" />
+    <!-- data se začnou stahovat dřív než app.js, ať start nečeká na dva dotazy za sebou -->
+    <link rel="preload" href="data/archiv.json" as="fetch" type="application/json" crossorigin="anonymous" />
+  </head>
+  <body>
+    <canvas id="stars" aria-hidden="true"></canvas>
+
+    <header class="top">
+      <div class="brand">
+        <span class="brand-gate" aria-hidden="true"></span>
+        <div class="brand-txt"><b>SGG ARCHIV</b><span>věky · hráči · vlády</span></div>
+      </div>
+      <div class="game-switch" role="group" aria-label="Přepnutí herních tabulek">
+        <button
+          class="icon-btn active"
+          id="gameSg1"
+          title="Přepnout na tabulky SG-1"
+          aria-label="Přepnout na tabulky SG-1"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M1.6 22.4 L12 8.4 L22.4 22.4 L14.3 22.4 L16.7 19 L12 13 L7.3 19 L9.7 22.4 Z" />
+            <circle cx="12" cy="4.6" r="3.4" />
+            <circle cx="12" cy="4.6" r="1.5" />
+          </svg>
+        </button>
+        <button
+          class="icon-btn"
+          id="gameArch"
+          title="Přepnout na staré tabulky (archiv)"
+          aria-label="Přepnout na staré tabulky"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M6.5 3.2h11M6.5 20.8h11" />
+            <path d="M8.2 3.2c0 4 3.8 5.6 3.8 8.8 0-3.2 3.8-4.8 3.8-8.8" />
+            <path d="M8.2 20.8c0-4 3.8-5.6 3.8-8.8 0 3.2 3.8 4.8 3.8 8.8" />
+          </svg>
+        </button>
+        <button
+          class="icon-btn"
+          id="gameWeb"
+          title="Přepnout na tabulky SG-webu"
+          aria-label="Přepnout na tabulky SG-webu"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4.6" />
+            <path
+              d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21M5.6 5.6l2.4 2.4M16 16l2.4 2.4M18.4 5.6L16 8M8 16l-2.4 2.4"
+            />
+          </svg>
+        </button>
+        <button
+          class="icon-btn"
+          id="gameSga"
+          title="Přepnout na tabulky SGA"
+          aria-label="Přepnout na tabulky SGA"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="9.3" opacity=".5" />
+            <path d="M6.4 16c3.9.2 7.2-1.9 9.4-5.6" />
+            <path d="M6.4 16c4.6-.9 7.8-3.7 9.4-7.4" />
+            <path d="M8.3 12.6c2.6.1 5-1.2 6.6-3.6" />
+          </svg>
+        </button>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-view="search" role="tab">Hledat</button>
+        <button class="tab" data-view="ages" role="tab">Věky</button>
+        <button class="tab" data-view="legend" role="tab">Legenda</button>
+      </nav>
+      <button class="icon-btn" id="helpBtn" aria-label="Info" title="Info">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M9.6 9.4a2.5 2.5 0 014.7 1.1c0 1.7-2.3 1.9-2.3 3.4" />
+          <circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none" />
+        </svg>
+      </button>
+      <button
+        class="icon-btn"
+        id="themeBtn"
+        aria-label="Přepnout denní / noční režim"
+        title="Denní / noční režim"
+      >
+        <svg
+          class="i-sun"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <circle cx="12" cy="12" r="4.2" />
+          <path
+            d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"
+          />
+        </svg>
+        <svg
+          class="i-moon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" />
+        </svg>
+      </button>
+    </header>
+
+    <main>
+      <!-- ============ SEARCH VIEW ============ -->
+      <section class="view" id="view-search">
+        <div class="hero">
+          <div class="eyebrow"><i></i><span id="dataLine">archiv načítán…</span></div>
+          <h1>Kdo byl kdo v každém věku</h1>
+          <p>Napiš nick — našeptávač doplní, historie ukáže rasu, vládu, planety i populace.</p>
+        </div>
+
+        <form class="searchwrap" id="searchForm" autocomplete="off">
+          <div class="search">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            >
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M16 16l4.5 4.5" />
+            </svg>
+            <input
+              id="q"
+              type="text"
+              placeholder="napiš nick…"
+              aria-label="Hledat hráče"
+              spellcheck="false"
+            />
+            <span class="kbd">/</span>
+            <button class="btn-go" type="submit"><span>Hledat</span></button>
+            <div class="suggest" id="suggest" role="listbox"></div>
+          </div>
+        </form>
+        <p class="search-hint">Víc nicků najednou odděl čárkou.</p>
+
+        <div class="results" id="results"></div>
+      </section>
+
+      <!-- ============ AGES VIEW ============ -->
+      <section class="view" id="view-ages" hidden>
+        <div class="hero" style="text-align: left; max-width: none">
+          <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Věky &amp; vlády</h1>
+          <p>Vedení ras a nejlepší hráči podle planet v konkrétním věku.</p>
+        </div>
+        <div class="toolbar">
+          <select id="ageSelect" aria-label="Vyber věk"></select>
+          <span class="kbd" id="ageDates"></span>
+        </div>
+        <div class="chips" id="ageChips" style="margin: 0 0 20px"></div>
+        <div id="ageBody"></div>
+      </section>
+
+      <!-- ============ STATS VIEW ============ -->
+      <section class="view" id="view-stats" hidden>
+        <div class="hero" style="text-align: left; max-width: none">
+          <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Statistiky</h1>
+          <p>Souhrn za celou hru — funkce, první místa a rasy.</p>
+        </div>
+        <div id="statsBody"></div>
+      </section>
+
+      <!-- ============ LEGEND VIEW ============ -->
+      <section class="view" id="view-legend" hidden>
+        <div class="hero" style="text-align: left; max-width: none">
+          <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Legenda barev</h1>
+          <p>Barvy vycházejí z herních statusů a funkcí — stejně jako v tabulkách.</p>
+        </div>
+        <div class="legend-grid" id="legendGrid"></div>
+      </section>
+    </main>
+
+    <div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="Info">
+      <div class="modal-card">
+        <button
+          class="icon-btn"
+          id="helpClose"
+          aria-label="Zavřít"
+          style="float: right; margin: -4px -6px 0 12px"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <h3>Info</h3>
+
+        <h4>Hledání</h4>
+        <ul>
+          <li>Piš nick, našeptávač doplňuje sám podle tabulek.</li>
+          <li>Šipkami ↑ ↓ vybíráš, <b>Tab</b> doplní, <b>Enter</b> hledá.</li>
+          <li>Víc nicků najednou odděl čárkou: <code>první_nick, druhý_nick</code>.</li>
+        </ul>
+
+        <h4>Odkud jsou data</h4>
+        <p>Ze závěrečných tabulek hry a z jejich archivovaných kopií:</p>
+        <ul>
+          <li>
+            <b>SG-1</b> —
+            <a href="https://www.stargate-game.cz/tabulky/" target="_blank" rel="noopener"
+              >stargate-game.cz/tabulky</a
+            >
+          </li>
+          <li>
+            <b>SGA</b> —
+            <a href="https://www.stargate-game.cz/atlantis/tabulky/" target="_blank" rel="noopener"
+              >stargate-game.cz/atlantis/tabulky</a
+            >
+          </li>
+          <li>
+            <b>Staré tabulky</b> — archiv
+            <a href="https://web.archive.org/web/*/kronika-sg.wz.cz/*" target="_blank" rel="noopener"
+              >kronika-sg.wz.cz</a
+            >
+          </li>
+          <li>
+            <b>SG-web</b> — archiv
+            <a href="https://web.archive.org/web/*/kronika-sg.wz.cz/tabulky*" target="_blank" rel="noopener"
+              >kronika-sg.wz.cz/tabulky</a
+            >
+          </li>
+        </ul>
+
+        <h4>Autoři</h4>
+        <p>Archiv vytvořili <b>Zyrilliax</b> a <b>Droidik</b>.</p>
+        
+      </div>
+    </div>
+
+
+    <footer>
+      <div>
+        Zdroj dat:
+        <a id="srcLink" href="https://www.stargate-game.cz/tabulky/" target="_blank" rel="noopener"
+          >stargate-game.cz/tabulky</a
+        >
+      </div>
+      <div id="demoFlag"></div>
+      <div class="stamp" id="stamp">v1.5</div>
+    </footer>
+
+    <script src="js/app.js?v=3" defer></script>
+  </body>
+</html>
