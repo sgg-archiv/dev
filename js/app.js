@@ -885,8 +885,6 @@
       params.push("tab=veky");
       if (nav.rasa) params.push("rasa=" + encodeURIComponent(nav.rasa));
       if (nav.mode !== "race" && nav.vek != null) params.push("vek=" + nav.vek);
-    } else if (nav.tab === "legend") {
-      params.push("tab=legenda");
     } else {
       var q = input.value.trim();
       if (q && results.children.length) params.push("q=" + encodeURIComponent(q).replace(/%2C/gi, ","));
@@ -948,9 +946,6 @@
       nav.tab = "ages";
       nav.rasa = rasa;
       nav.vek = vek;
-    } else if (tab === "legenda") {
-      showTab("legend");
-      nav.tab = "legend";
     } else {
       showTab("search");
       nav.tab = "search";
@@ -1147,7 +1142,6 @@
     search: document.getElementById("view-search"),
     ages: document.getElementById("view-ages"),
     stats: document.getElementById("view-stats"),
-    legend: document.getElementById("view-legend"),
   };
   function showTab(v) {
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
@@ -1156,7 +1150,7 @@
     Object.keys(views).forEach(function (k) {
       views[k].hidden = k !== v;
     });
-    nav.tab = v === "ages" ? "ages" : v === "legend" ? "legend" : "search";
+    nav.tab = v === "ages" ? "ages" : "search";
   }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
     tab.addEventListener("click", function () {
@@ -2005,47 +1999,6 @@
     return '<div class="gov-row"><b>' + label + "</b><span>" + inner + "</span></div>";
   }
 
-  /* ---------- legenda ---------- */
-  function renderLegend() {
-    var items = [
-      ["admin", "Admin", "#01baff", "admin hry — od určitého věku bez planety"],
-      ["vudce", "Vůdce", "#ffff00", "hlava rasy"],
-      ["zastupce", "Zástupce", "#ffffff", "druhý v čele rasy"],
-      ["ministr", "Ministr", "#00aa00", "člen vlády rasy"],
-      ["veteran", "Veterán", "#ff8400", "dlouholetý hráč"],
-      ["moderator", "Moderátor", "#cd5acf", "dohled nad chatem a fórem"],
-      ["ucitel", "Učitel", "#ff9966", "pomáhá nováčkům"],
-      ["novacek", "Nováček", "#f596d5", "nový hráč"],
-      ["rs", "Člen rady starších", "#f0e68c", "rada starších"],
-      ["obcan", "Občan", "#626cc6", "běžný hráč"],
-      ["vyhnanec", "Vyhnanec", "#8d8d8d", "vykázaný hráč"],
-    ];
-    var html = items
-      .map(function (it) {
-        return (
-          '<div class="legend-item ' +
-          roleCls(it[0]) +
-          '"><i class="swatch"></i><div><b>' +
-          it[1] +
-          "</b><small><code>" +
-          it[2] +
-          "</code> · " +
-          it[3] +
-          "</small></div></div>"
-        );
-      })
-      .join("");
-    html +=
-      '<div class="legend-item r-platinum"><img class="st-ico st-platinum" src="' +
-      STATUS_IMG.platinum +
-      '" alt="Platinum" style="margin-top:3px"><div><b>Platinum</b><small><code>#cfe8ff</code> · placený status</small></div></div>';
-    html +=
-      '<div class="legend-item r-gold"><img class="st-ico st-gold" src="' +
-      STATUS_IMG.gold +
-      '" alt="Gold" style="margin-top:2px"><div><b>Gold</b><small><code>#ffcf4d</code> · placený status</small></div></div>';
-    document.getElementById("legendGrid").innerHTML = html;
-  }
-
   /* ---------- ikonky her ---------- */
   var GAME_ICON = {
     sg1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 22.4 L12 8.4 L22.4 22.4 L14.3 22.4 L16.7 19 L12 13 L7.3 19 L9.7 22.4 Z"/><circle cx="12" cy="4.6" r="3.4"/><circle cx="12" cy="4.6" r="1.5"/></svg>',
@@ -2340,7 +2293,7 @@
     document.getElementById("demoFlag").innerHTML = DATA.records.length
       ? ""
       : '<span class="demo-flag">bez dat</span>';
-    document.getElementById("stamp").textContent = "v1.9 · build 2026-11-28";
+    document.getElementById("stamp").textContent = "v2.0 · build 2026-11-28";
     var src = document.getElementById("srcLink");
     if (src) {
       src.href = g.url;
@@ -2416,7 +2369,6 @@
   DATA = GAMES[current].data || emptyData();
 
   refresh();
-  renderLegend();
   drawStars();
 
   // veřejné API pro konzoli
