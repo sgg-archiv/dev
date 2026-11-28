@@ -841,7 +841,132 @@
 
     results.innerHTML = html;
     results.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    syncUrl(true);
   }
+
+  /* ---------- odkaz na hledani (URL) ---------- */
+  var urlMute = false; // pri obnove z historie se nezapisuje novy stav
+  var urlDepth = 0; // kolik hledani je v historii
+  var nav = { tab: "search", mode: "age", vek: null, rasa: "" }; // co je zrovna na obrazovce
+
+  var backBtn = document.createElement("button");
+  backBtn.type = "button";
+  backBtn.className = "chip";
+  backBtn.textContent = "\u2190 Zp\u011bt";
+  backBtn.style.cssText = "margin:0 0 16px";
+  backBtn.hidden = true;
+  results.parentNode.insertBefore(backBtn, results);
+  backBtn.addEventListener("click", function () {
+    if (urlDepth > 0) {
+      history.back();
+      return;
+    }
+    // odkaz otevreny z ciziho prohlizece -> jen vycistit hledani
+    input.value = "";
+    results.innerHTML = "";
+    hideSuggest();
+    syncUrl(false);
+    paintBack();
+  });
+
+  function hasQuery() {
+    return /[?&]q=/.test(location.search) && results.children.length > 0;
+  }
+
+  function paintBack() {
+    backBtn.hidden = !hasQuery();
+  }
+
+  function syncUrl(push) {
+    if (urlMute) return;
+    var params = [];
+    if (current !== "sg1") params.push("hra=" + encodeURIComponent(current));
+    if (nav.tab === "ages") {
+      params.push("tab=veky");
+      if (nav.rasa) params.push("rasa=" + encodeURIComponent(nav.rasa));
+      if (nav.mode !== "race" && nav.vek != null) params.push("vek=" + nav.vek);
+    } else if (nav.tab === "legend") {
+      params.push("tab=legenda");
+    } else {
+      var q = input.value.trim();
+      if (q && results.children.length) params.push("q=" + encodeURIComponent(q).replace(/%2C/gi, ","));
+    }
+    var url = location.pathname + (params.length ? "?" + params.join("&") : "");
+    if (url === location.pathname + location.search) {
+      paintBack();
+      return;
+    }
+    if (push) {
+      urlDepth++;
+      history.pushState({ i: urlDepth }, "", url);
+    } else {
+      history.replaceState({ i: urlDepth }, "", url);
+    }
+    paintBack();
+  }
+
+  function applyUrl() {
+    var p = new URLSearchParams(location.search);
+    var hra = p.get("hra");
+    var tab = p.get("tab") || "search";
+    var q = p.get("q") || "";
+    var rasa = p.get("rasa") || "";
+    var vekRaw = p.get("vek");
+    var vek = vekRaw && /^\d+$/.test(vekRaw) ? Number(vekRaw) : null;
+    // chybejici "hra" znamena vychozi SG-1
+    var target = hra && GAMES[hra] ? hra : "sg1";
+    if (target !== current) switchGame(target, true);
+
+    urlMute = true;
+    input.value = "";
+    results.innerHTML = "";
+    hideSuggest();
+    nav.tab = "search";
+    nav.mode = "age";
+    nav.rasa = "";
+    nav.vek = null;
+
+    if (tab === "veky") {
+      showTab("ages");
+      if (rasa && vek != null) {
+        showRaceAge(rasa, vek);
+        nav.mode = "raceAge";
+      } else if (rasa) {
+        showRace(rasa);
+        nav.mode = "race";
+      } else {
+        var vv = vek != null ? vek : AGE_VIEW.vek;
+        if (vv != null) {
+          AGE_VIEW.race = "";
+          ageSelect.value = String(vv);
+          renderAgeChips(vv);
+          showAge(vv, true);
+          renderAgePlayers();
+        }
+        nav.mode = "age";
+      }
+      nav.tab = "ages";
+      nav.rasa = rasa;
+      nav.vek = vek;
+    } else if (tab === "legenda") {
+      showTab("legend");
+      nav.tab = "legend";
+    } else {
+      showTab("search");
+      nav.tab = "search";
+      if (q) {
+        input.value = q;
+        submit();
+      }
+    }
+    urlMute = false;
+    paintBack();
+  }
+
+  window.addEventListener("popstate", function (e) {
+    urlDepth = (e.state && e.state.i) || 0;
+    applyUrl();
+  });
 
   /* ---------- události ---------- */
   input.addEventListener("input", renderSuggest);
@@ -896,13 +1021,9 @@
   function openNick(nick) {
     input.value = nick;
     hideSuggest();
+    showTab("search");
+    nav.tab = "search";
     submit();
-    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
-      t.classList.toggle("active", t.getAttribute("data-view") === "search");
-    });
-    Object.keys(views).forEach(function (k) {
-      views[k].hidden = k !== "search";
-    });
   }
   document.addEventListener("click", function (e) {
     var srt = e.target.closest("[data-sort]");
@@ -925,17 +1046,31 @@
     if (ra && !e.target.closest("[data-race-age]")) {
       e.preventDefault();
       showRace(ra.getAttribute("data-race"));
+      nav.mode = "race";
+      nav.rasa = ra.getAttribute("data-race");
+      nav.vek = null;
+      syncUrl(true);
       return;
     }
     if (ra) {
       e.preventDefault();
       showRace(ra.getAttribute("data-race"));
+      nav.mode = "race";
+      nav.rasa = ra.getAttribute("data-race");
+      nav.vek = null;
+      syncUrl(true);
       return;
     }
     var rv = e.target.closest("[data-race-vek]");
     if (rv) {
       e.preventDefault();
-      showRaceAge(rv.getAttribute("data-rasa"), Number(rv.getAttribute("data-race-vek")));
+      var rvRasa = rv.getAttribute("data-rasa"),
+        rvVek = Number(rv.getAttribute("data-race-vek"));
+      showRaceAge(rvRasa, rvVek);
+      nav.mode = "raceAge";
+      nav.rasa = rvRasa;
+      nav.vek = rvVek;
+      syncUrl(true);
       return;
     }
     var ag = e.target.closest("[data-age]");
@@ -953,6 +1088,10 @@
         sel.value = rf;
         sel.dispatchEvent(new Event("change"));
       } else renderAgePlayers();
+      nav.mode = "age";
+      nav.vek = v2;
+      nav.rasa = rf || "";
+      syncUrl(true);
       return;
     }
     var rc = e.target.closest("[data-race]");
@@ -962,6 +1101,10 @@
       var sel = document.getElementById("ageRace");
       if (sel) sel.value = AGE_VIEW.race;
       renderAgePlayers();
+      nav.mode = "age";
+      nav.rasa = AGE_VIEW.race;
+      nav.vek = AGE_VIEW.vek;
+      syncUrl(true);
       var box = document.getElementById("agePlayers");
       if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
@@ -1006,16 +1149,33 @@
     stats: document.getElementById("view-stats"),
     legend: document.getElementById("view-legend"),
   };
+  function showTab(v) {
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
+      t.classList.toggle("active", t.getAttribute("data-view") === v);
+    });
+    Object.keys(views).forEach(function (k) {
+      views[k].hidden = k !== v;
+    });
+    nav.tab = v === "ages" ? "ages" : v === "legend" ? "legend" : "search";
+  }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
     tab.addEventListener("click", function () {
-      Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
-        t.classList.remove("active");
-      });
-      tab.classList.add("active");
       var v = tab.getAttribute("data-view");
-      Object.keys(views).forEach(function (k) {
-        views[k].hidden = k !== v;
-      });
+      if (v === "ages") {
+        // navrat na cisty pohled veku (zrusi pripadny filtr rasy)
+        var vv = AGE_VIEW.vek != null ? AGE_VIEW.vek : Number(ageSelect.value);
+        nav.mode = "age";
+        nav.rasa = "";
+        if (vv) {
+          AGE_VIEW.race = "";
+          ageSelect.value = String(vv);
+          renderAgeChips(vv);
+          showAge(vv, true);
+          nav.vek = vv;
+        }
+      }
+      showTab(v);
+      syncUrl(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
@@ -1121,8 +1281,13 @@
     showAge(start);
   }
   ageSelect.addEventListener("change", function () {
-    showAge(Number(ageSelect.value));
-    renderAgeChips(Number(ageSelect.value));
+    var v = Number(ageSelect.value);
+    showAge(v);
+    renderAgeChips(v);
+    nav.mode = "age";
+    nav.vek = v;
+    nav.rasa = AGE_VIEW.race || "";
+    syncUrl(true);
   });
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-age]");
@@ -1442,6 +1607,10 @@
     rs.addEventListener("change", function () {
       AGE_VIEW.race = this.value;
       renderAgePlayers();
+      nav.mode = "age";
+      nav.rasa = AGE_VIEW.race;
+      nav.vek = AGE_VIEW.vek;
+      syncUrl(true);
     });
     var so = document.getElementById("ageSort");
     so.value = AGE_VIEW.sort;
@@ -1561,7 +1730,7 @@
       .join("");
   }
   function showRaceAge(rasa, vek) {
-    document.querySelector('.tab[data-view="ages"]').click();
+    showTab("ages");
     var cb = document.getElementById("ageChips");
     if (cb) cb.style.display = "none";
     if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "none";
@@ -1682,7 +1851,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function showRace(rasa) {
-    document.querySelector('.tab[data-view="ages"]').click();
+    showTab("ages");
     ageDates.style.display = "none";
     var chipBox = document.getElementById("ageChips");
     if (chipBox) chipBox.style.display = "none";
@@ -2171,7 +2340,7 @@
     document.getElementById("demoFlag").innerHTML = DATA.records.length
       ? ""
       : '<span class="demo-flag">bez dat</span>';
-    document.getElementById("stamp").textContent = "v1.7 · build 2026-11-28";
+    document.getElementById("stamp").textContent = "v1.9 · build 2026-11-28";
     var src = document.getElementById("srcLink");
     if (src) {
       src.href = g.url;
@@ -2215,7 +2384,10 @@
       results.innerHTML = "";
     }
     refresh();
-    if (!quiet) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!quiet) {
+      syncUrl(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
   document.getElementById("gameSg1").addEventListener("click", function () {
     switchGame("sg1");
@@ -2275,6 +2447,7 @@
       });
     }
     refresh();
+    applyUrl();
   }
 
   fetch(DATA_URL)
