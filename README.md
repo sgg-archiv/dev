@@ -2,15 +2,6 @@
 
 Statický web, který prohledává hráče hry Stargate Game napříč všemi věky – nick, rasa, vláda, planety, populace a statusy. Čisté HTML, CSS a JavaScript bez frameworku, bez buildu a bez závislostí.
 
-## Co umí
-
-- **Hledání hráče** – našeptávač doplňuje nicky podle podobnosti, víc nicků najednou jde oddělit čárkou.
-- **Historie hráče** – rasa, funkce, planety a populace po věkách, souhrnné statistiky a graf vývoje.
-- **Věky a vlády** – vedení ras a nejlepší hráči podle planet v konkrétním věku.
-- **Legenda** – co znamenají barvy a odznaky statusů.
-- **Přepínač čtyř tabulek** – SG-1, SGA, Staré tabulky, SG-web. Každá má vlastní data.
-- **Denní / noční režim** – volba se pamatuje v prohlížeči pod klíčem `sgg-theme`.
-
 ## Data
 
 Jediný zdroj dat je `data/archiv.json`. Klíče nejvyšší úrovně jsou hry: `sg1`, `sga`, `arch` (staré tabulky) a `web` (SG-web). Každá hra má `ages` (seznam věků s daty od–do) a `records` (záznamy hráčů).
