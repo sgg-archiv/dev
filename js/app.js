@@ -595,7 +595,7 @@
       "–" +
       ageLabel(lastVek) +
       (function () {
-        var sp = spanText(first, lastVek);
+        var sp = playedText(recs.length);
         return sp ? " · " + sp : "";
       })() +
       "</div>" +
@@ -631,24 +631,10 @@
       "</article>"
     );
   }
-  function ageInfo(v) {
-    var a = (DATA.ages || []).filter(function (x) {
-      return x.vek === v;
-    })[0];
-    return a || null;
-  }
-  function spanText(firstVek, lastVek) {
-    var a = ageInfo(firstVek),
-      b = ageInfo(lastVek);
-    if (!a || !b || !a.od || !b.do) return "";
-    function p(d) {
-      var m = d.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);
-      return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
-    }
-    var s1 = p(a.od),
-      s2 = p(b.do);
-    if (!s1 || !s2 || s2 <= s1) return "";
-    var mes = (s2.getFullYear() - s1.getFullYear()) * 12 + (s2.getMonth() - s1.getMonth());
+  /* odehrana doba: jeden odehrany vek = 2 mesice */
+  function playedText(n) {
+    var mes = (n || 0) * 2;
+    if (!mes) return "";
     var roky = Math.floor(mes / 12),
       mm = mes % 12;
     return (
@@ -2185,7 +2171,7 @@
     document.getElementById("demoFlag").innerHTML = DATA.records.length
       ? ""
       : '<span class="demo-flag">bez dat</span>';
-    document.getElementById("stamp").textContent = "v1.5 · build 2026-11-28";
+    document.getElementById("stamp").textContent = "v1.7 · build 2026-11-28";
     var src = document.getElementById("srcLink");
     if (src) {
       src.href = g.url;
