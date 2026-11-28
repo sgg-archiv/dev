@@ -1,6 +1,6 @@
 # SGG Archiv
 
-Statický web, který prohledává hráče hry Stargate Game napříč všemi věky – nick, rasa, vláda, planety, populace a statusy. Čisté HTML, CSS a JavaScript bez frameworku, bez buildu a bez závislostí.
+Statický web, který prohledává hráče hry [Stargate–Game](https://www.stargate-game.cz/) napříč všemi věky – nick, rasa, vláda, planety, populace a statusy. Čisté HTML, CSS a JavaScript bez frameworku, bez buildu a bez závislostí.
 
 ## Data
 
