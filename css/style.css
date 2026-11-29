@@ -159,9 +159,7 @@ button {
   align-items: center;
   gap: 18px;
   padding: 12px clamp(16px, 3vw, 34px);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .brand {
@@ -318,12 +316,6 @@ main {
   filter: blur(70px);
   opacity: 0.55;
   z-index: -1;
-  animation: spin 26s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .eyebrow {
   display: inline-flex;
@@ -379,8 +371,6 @@ h1 {
   border-radius: 18px;
   border: 1px solid var(--line);
   background: var(--panel);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   box-shadow: var(--shadow);
   transition: 0.25s;
 }
@@ -542,7 +532,6 @@ h1 {
   background: var(--panel);
   border-radius: 18px;
   padding: 20px 22px;
-  backdrop-filter: blur(14px);
 }
 .notice h3 {
   margin: 0 0 6px;
@@ -595,8 +584,6 @@ h1 {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   padding: clamp(18px, 2.4vw, 28px);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -984,7 +971,6 @@ select:focus {
   border-radius: 18px;
   background: var(--panel);
   padding: 16px 18px;
-  backdrop-filter: blur(12px);
 }
 .gov h4 {
   margin: 0 0 12px;

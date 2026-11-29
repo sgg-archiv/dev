@@ -67,12 +67,26 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  // norm() se volá pro každý záznam (rasa, nick), ale stejných vstupů je málo — cache to zrychlí
+  var normCache = new Map();
   function norm(s) {
-    return String(s == null ? "" : s)
+    var key = s == null ? "" : String(s);
+    var hit = normCache.get(key);
+    if (hit !== undefined) return hit;
+    var v = key
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "");
+    if (normCache.size < 400000) normCache.set(key, v);
+    return v;
+  }
+  // mapa znaku normalizovaného nicku na pozice v původním nicku (kvůli zvýraznění)
+  function normMap(nick) {
+    var m = [];
+    for (var i = 0; i < nick.length; i++) if (norm(nick.charAt(i))) m.push(i);
+    m.push(nick.length);
+    return m;
   }
   function fmt(n) {
     if (n == null || n === "") return "—";
@@ -256,17 +270,25 @@
         }
         if (!r.funkce && (r.planety != null || r.populace != null || r.rasa)) r.funkce = "obcan";
       });
-      p.recs.sort(function (a, b) {
-        return a.vek - b.vek;
-      });
+      if (p.recs.length > 1) {
+        p.recs.sort(function (a, b) {
+          return a.vek - b.vek;
+        });
+      }
       var nrm = norm(p.nick);
       if (!byNorm.has(nrm)) byNorm.set(nrm, p.nick);
       p.nrm = nrm;
+      p.map = normMap(p.nick);
       p.last = p.recs[p.recs.length - 1];
       list.push(p);
     });
+    // localeCompare je na 52 tisích jmen drahý; předpočítaný klíč je mnohonásobně rychlejší
+    list.forEach(function (p) {
+      p.sortName = p.nick.toLowerCase();
+    });
     list.sort(function (a, b) {
-      return b.recs.length - a.recs.length || a.nick.localeCompare(b.nick, "cs");
+      if (b.recs.length !== a.recs.length) return b.recs.length - a.recs.length;
+      return a.sortName < b.sortName ? -1 : a.sortName > b.sortName ? 1 : 0;
     });
   }
 
@@ -690,23 +712,15 @@
         var p = it.p,
           f = roleOf(p.last) || null;
         var n = p.nick,
-          nrm = norm(n),
+          nrm = p.nrm,
           pos = nrm.indexOf(q);
         var label = esc(n);
         if (pos >= 0 && q.length >= 1) {
           // zvýraznění v originálním nicku podle pozice v normalizovaném tvaru
-          var idx = 0,
-            count = 0,
-            start = -1;
-          for (var k = 0; k < n.length && start < 0; k++) {
-            if (norm(n.charAt(k)).length) {
-              if (count === pos) start = k;
-              count++;
-            }
-          }
+          var map = p.map || normMap(n);
+          var start = pos < map.length ? map[pos] : -1;
           if (start >= 0) {
-            var end = start + 1;
-            while (end < n.length && norm(n.slice(start, end)).length < q.length) end++;
+            var end = map[Math.min(pos + q.length, map.length - 1)];
             label =
               esc(n.slice(0, start)) + "<mark>" + esc(n.slice(start, end)) + "</mark>" + esc(n.slice(end));
           }
@@ -739,9 +753,22 @@
     sugBox.classList.add("on");
     sugSel = -1;
   }
+  var sugTick = 0;
   function hideSuggest() {
+    if (sugTick) {
+      cancelAnimationFrame(sugTick);
+      sugTick = 0;
+    }
     sugBox.classList.remove("on");
     sugSel = -1;
+  }
+  // našeptávač se počítá nejvýš jednou za snímek, ne při každém stisku klávesy
+  function scheduleSuggest() {
+    if (sugTick) return;
+    sugTick = requestAnimationFrame(function () {
+      sugTick = 0;
+      renderSuggest();
+    });
   }
 
   function selectSug(i) {
@@ -933,9 +960,9 @@
   });
 
   /* ---------- události ---------- */
-  input.addEventListener("input", renderSuggest);
+  input.addEventListener("input", scheduleSuggest);
   input.addEventListener("focus", function () {
-    if (input.value.trim()) renderSuggest();
+    if (input.value.trim()) scheduleSuggest();
   });
   input.addEventListener("keydown", function (e) {
     var open = sugBox.classList.contains("on");
@@ -1168,10 +1195,28 @@
 
   /* ---------- hvězdy ---------- */
   var cv = document.getElementById("stars");
+  // pozadí je statické: hvězdy se generují z pevného semínka, takže při překreslení
+  // (resize, přepnutí tématu) vypadají pořád stejně a nikde nic neposkakuje
+  function seededRandom(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s + 0x6d2b79f5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var starsKey = "";
   function drawStars() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var w = window.innerWidth,
       h = window.innerHeight;
+    var light = document.documentElement.getAttribute("data-theme") === "light";
+    var key = w + "x" + h + "x" + dpr + (light ? "l" : "d");
+    if (key === starsKey) return;
+    starsKey = key;
+    var rnd = seededRandom(20080301);
     cv.width = w * dpr;
     cv.height = h * dpr;
     cv.style.width = w + "px";
@@ -1180,13 +1225,12 @@
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    var light = document.documentElement.getAttribute("data-theme") === "light";
     var n = Math.round((w * h) / 16000);
     for (var i = 0; i < n; i++) {
-      var x = Math.random() * w,
-        y = Math.random() * h,
-        r = Math.random() * 1.2 + 0.25,
-        a = Math.random() * 0.55 + 0.15;
+      var x = rnd() * w,
+        y = rnd() * h,
+        r = rnd() * 1.2 + 0.25,
+        a = rnd() * 0.55 + 0.15;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, 6.2832);
       ctx.fillStyle = light ? "rgba(30,70,140," + a * 0.5 + ")" : "rgba(200,230,255," + a + ")";
@@ -1194,9 +1238,9 @@
     }
     // pár jasnějších hvězd s křížkem
     for (var k = 0; k < 7; k++) {
-      var sx = Math.random() * w,
-        sy = Math.random() * h * 0.85,
-        len = Math.random() * 7 + 4;
+      var sx = rnd() * w,
+        sy = rnd() * h * 0.85,
+        len = rnd() * 7 + 4;
       ctx.strokeStyle = light ? "rgba(30,70,140,.18)" : "rgba(160,220,255,.28)";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -2260,7 +2304,7 @@
           : " · " + DATA.records.length + " " + plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
       : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.9 · build 2026-11-28";
+    if (stamp) stamp.textContent = "v1.11 · build 2026-11-30";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
