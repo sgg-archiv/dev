@@ -849,34 +849,6 @@
   var urlDepth = 0; // kolik hledani je v historii
   var nav = { tab: "search", mode: "age", vek: null, rasa: "" }; // co je zrovna na obrazovce
 
-  var backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "chip";
-  backBtn.textContent = "\u2190 Zp\u011bt";
-  backBtn.style.cssText = "margin:0 0 16px";
-  backBtn.hidden = true;
-  results.parentNode.insertBefore(backBtn, results);
-  backBtn.addEventListener("click", function () {
-    if (urlDepth > 0) {
-      history.back();
-      return;
-    }
-    // odkaz otevreny z ciziho prohlizece -> jen vycistit hledani
-    input.value = "";
-    results.innerHTML = "";
-    hideSuggest();
-    syncUrl(false);
-    paintBack();
-  });
-
-  function hasQuery() {
-    return /[?&]q=/.test(location.search) && results.children.length > 0;
-  }
-
-  function paintBack() {
-    backBtn.hidden = !hasQuery();
-  }
-
   function syncUrl(push) {
     if (urlMute) return;
     var params = [];
@@ -891,7 +863,6 @@
     }
     var url = location.pathname + (params.length ? "?" + params.join("&") : "");
     if (url === location.pathname + location.search) {
-      paintBack();
       return;
     }
     if (push) {
@@ -900,7 +871,6 @@
     } else {
       history.replaceState({ i: urlDepth }, "", url);
     }
-    paintBack();
   }
 
   function applyUrl() {
@@ -955,7 +925,6 @@
       }
     }
     urlMute = false;
-    paintBack();
   }
 
   window.addEventListener("popstate", function (e) {
@@ -2290,15 +2259,8 @@
           ? ""
           : " · " + DATA.records.length + " " + plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
       : "archiv " + g.name + " je prázdný";
-    document.getElementById("demoFlag").innerHTML = DATA.records.length
-      ? ""
-      : '<span class="demo-flag">bez dat</span>';
-    document.getElementById("stamp").textContent = "v2.0 · build 2026-11-28";
-    var src = document.getElementById("srcLink");
-    if (src) {
-      src.href = g.url;
-      src.textContent = g.url.replace("https://www.", "");
-    }
+    var stamp = document.getElementById("stamp");
+    if (stamp) stamp.textContent = "v1.9 · build 2026-11-28";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
