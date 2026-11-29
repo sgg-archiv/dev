@@ -37,3 +37,27 @@ Data pocházejí ze závěrečných tabulek hry:
 -  [Web archív – kronika-sg.wz.cz](https://web.archive.org/*/kronika-sg.wz.cz/*)
 -  [Web archív – kronika-sg.wz.cz/tabulky*](https://web.archive.org/web/*/kronika-sg.wz.cz/tabulky*)
 -  [stargate-game.cz/atlantis/tabulky/](https://www.stargate-game.cz/atlantis/tabulky/)
+
+## Profily hráčů
+
+Druhý datový soubor je `data/profily.json` — profily stažené z herních stránek hráčů (29. 11. 2026). Klíč `profily` je mapa nick → profil; chybějící údaj znamená, že ho hráč nemá.
+
+```json
+"4ntik": {
+  "a": "img/avatary/4ntik.jpg",
+  "d": "29. 11. 2026 19:51:19",
+  "m": [["Za účast na srazech", "img/medaile/medal_cer_u.gif"]],
+  "t": "Motto: …\n\nViva la Atanika"
+}
+```
+
+| klíč | význam |
+|---|---|
+| `a` | avatar v `img/avatary/` |
+| `t` | text ze sekce „Stránka o mně“ (prostý text, řádky oddělené `\n`) |
+| `m` | medaile jako dvojice `[název, obrázek]`; obrázek může být `null` |
+| `d` | kdy byl profil stažen |
+
+- 956 profilů, z toho 499 s vlastním avatarem, 369 s textem, 70 s medailemi.
+- Hráči bez vlastního avatara (a všichni hráči mimo tento archiv) dostanou výchozí obrázek hry `img/avatary/0.jpg`, tedy `https://www.stargate-game.cz/obrazky/0.jpg`.
+- Obrázky jsou v repu zkopírované, web proto funguje i bez připojení k hernímu serveru.

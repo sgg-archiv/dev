@@ -1,0 +1,38 @@
+<style>
+	#parent{
+		margin: 0px auto;
+		width: 500px;
+		height: 100%;
+	}
+
+	#child1, #child2{
+		width: 46%;
+		float: left;
+		padding: 0px 2%;
+	}
+
+	#child1{
+		height:100%;
+		background-color: red;
+	}
+
+	#child2{
+		height:50%;
+		background-color: green;
+	}
+
+	label{
+		width: 100%;
+	}
+
+	#fill, textarea{
+		height: 100%;
+		width: 100%;
+		background-color: blue;
+	}
+</style>
+<div id="parent">
+	<div id="child1"><label>Ahoj</label><div id="fill"></div><div style="width:100%;height: 20px;"></div></div>
+	<div id="child2"></div>
+</div>
+<div>Dalsi div</div>

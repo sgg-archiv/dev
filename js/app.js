@@ -23,6 +23,15 @@
   }
   var DATA = emptyData();
 
+  /* ---------- profily hráčů z archivu (data/profily.json) ---------- */
+  // výchozí avatar: stejný obrázek, jaký servíruje hra; lokální kopie kvůli offline
+  var DEFAULT_AV = "img/avatary/0.jpg";
+  var DEFAULT_AV_URL = "https://www.stargate-game.cz/obrazky/0.jpg";
+  var PROFILY = { profily: {} };
+  function profilOf(nick) {
+    return (PROFILY.profily && PROFILY.profily[nick]) || null;
+  }
+
   /* ---------- role meta ---------- */
   var ROLES = {
     vudce: { label: "Vůdce", cls: "r-vudce" },
@@ -428,6 +437,77 @@
   }
 
   /* ---------- karta hráče ---------- */
+  // avatar: z archivu profilů, jinak výchozí obrázek hry (0.jpg)
+  function avatarHtml(nick, cls) {
+    var pr = profilOf(nick);
+    var src = (pr && pr.a) || DEFAULT_AV;
+    return (
+      '<div class="avatar has-img ' +
+      cls +
+      '">' +
+      '<img src="' +
+      esc(src) +
+      '" alt="Avatar hráče ' +
+      esc(nick) +
+      '" width="56" height="56" loading="lazy" decoding="async" data-fb="' +
+      esc(DEFAULT_AV_URL) +
+      '">' +
+      "</div>"
+    );
+  }
+
+  // sekce „Profil z archivu“: medaile + text ze stránky o mně
+  function profilSection(nick) {
+    var pr = profilOf(nick);
+    if (!pr) return "";
+
+    var medals = "";
+    if (pr.m && pr.m.length) {
+      medals =
+        '<div class="medaile">' +
+        pr.m
+          .map(function (m) {
+            var label = esc(m[0]);
+            if (m[1])
+              return (
+                '<span class="medal" title="' +
+                label +
+                '"><img src="' +
+                esc(m[1]) +
+                '" alt="" width="20" height="20" loading="lazy" decoding="async">' +
+                label +
+                "</span>"
+              );
+            return '<span class="medal noimg" title="' + label + '"><i></i>' + label + "</span>";
+          })
+          .join("") +
+        "</div>";
+    }
+
+    var text = pr.t ? String(pr.t) : "";
+    var long = text.length > 420 || text.split("\n").length > 6;
+    var body = text
+      ? '<div class="ptext' +
+        (long ? " clamp" : "") +
+        '">' +
+        esc(text) +
+        "</div>" +
+        (long ? '<button type="button" class="ptext-more" data-expand="1">Celý profil</button>' : "")
+      : "";
+
+    if (!medals && !body) return "";
+
+    return (
+      '<section class="parchiv">' +
+      '<div class="parchiv-head"><span class="parchiv-t">Profil z archivu</span>' +
+      (pr.d ? '<span class="parchiv-d">staženo ' + esc(pr.d) + "</span>" : "") +
+      "</div>" +
+      medals +
+      body +
+      "</section>"
+    );
+  }
+
   function playerCard(p) {
     var s = summarize(p);
     var last = p.last,
@@ -595,11 +675,7 @@
     return (
       '<article class="pcard">' +
       '<div class="pcard-head">' +
-      '<div class="avatar ' +
-      cls +
-      '">' +
-      esc(initials(p.nick)) +
-      "</div>" +
+      avatarHtml(p.nick, cls) +
       '<div class="head-txt">' +
       '<h2 class="nick ' +
       cls +
@@ -626,6 +702,7 @@
       badges +
       "</div>" +
       "</div>" +
+      profilSection(p.nick) +
       '<div class="strip">' +
       strip +
       "</div>" +
@@ -1017,6 +1094,18 @@
     submit();
   }
   document.addEventListener("click", function (e) {
+    // rozbalení dlouhého textu z archivu profilů
+    var exp = e.target.closest("[data-expand]");
+    if (exp) {
+      e.preventDefault();
+      var sec = exp.parentElement;
+      var box = sec && sec.querySelector(".ptext");
+      if (box) {
+        var opened = !box.classList.toggle("clamp");
+        exp.textContent = opened ? "Skrýt profil" : "Celý profil";
+      }
+      return;
+    }
     var srt = e.target.closest("[data-sort]");
     if (srt) {
       e.preventDefault();
@@ -2304,7 +2393,7 @@
           : " · " + DATA.records.length + " " + plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
       : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.14 · build 2026-11-30";
+    if (stamp) stamp.textContent = "v1.15 · build 2026-11-30";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
@@ -2378,12 +2467,34 @@
   drawStars();
 
   // veřejné API pro konzoli
-  window.SGG = { players: players, data: DATA, search: submit };
+  window.SGG = { players: players, data: DATA, profily: PROFILY, search: submit };
+
+  // když avatar z archivu chybí nebo se nenačte, nastoupí výchozí obrázek hry
+  document.addEventListener(
+    "error",
+    function (e) {
+      var img = e.target;
+      if (img && img.tagName === "IMG" && img.getAttribute && img.getAttribute("data-fb")) {
+        var fb = img.getAttribute("data-fb");
+        img.removeAttribute("data-fb");
+        img.src = fb;
+      }
+    },
+    true,
+  );
 
   /* ---------- načtení archivu z data/archiv.json ---------- */
   var GAME_KEYS = ["sg1", "sga", "arch", "web"];
   // prostý JSON; GitHub Pages ho sám servíruje s gzip/brotli
   var DATA_URL = "data/archiv.json";
+  var PROFILY_URL = "data/profily.json";
+
+  function loadJson(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
 
   function applyArchive(archive) {
     GAME_KEYS.forEach(function (k) {
@@ -2408,10 +2519,22 @@
     applyUrl();
   }
 
-  fetch(DATA_URL)
-    .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+  // profily a archiv se stahují paralelně; když profily chybí, karty jedou s výchozím avatarem
+  Promise.all([
+    loadJson(PROFILY_URL).catch(function (err) {
+      console.warn("Načtení " + PROFILY_URL + " selhalo:", err);
+      return null;
+    }),
+    loadJson(DATA_URL),
+  ])
+    .then(function (res) {
+      var prof = res[0];
+      if (prof && prof.profily) {
+        PROFILY = prof;
+        if (prof.meta && prof.meta.vychozi) DEFAULT_AV = prof.meta.vychozi;
+        window.SGG.profily = PROFILY;
+      }
+      return res[1];
     })
     .then(applyArchive)
     .catch(function (err) {

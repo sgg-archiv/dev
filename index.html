@@ -8,9 +8,10 @@
       name="description"
       content="Prohledávej hráče Stargate Game napříč věky — nick, rasa, vláda, planety, populace a statusy."
     />
-    <link rel="stylesheet" href="css/style.css?v=6" />
+    <link rel="stylesheet" href="css/style.css?v=7" />
     <!-- data se začnou stahovat dřív než app.js, ať start nečeká na dva dotazy za sebou -->
     <link rel="preload" href="data/archiv.json" as="fetch" type="application/json" crossorigin="anonymous" />
+    <link rel="preload" href="data/profily.json" as="fetch" type="application/json" crossorigin="anonymous" />
   </head>
   <body>
     <canvas id="stars" aria-hidden="true"></canvas>
@@ -289,6 +290,14 @@
           </li>
         </ul>
 
+        <h4>Profily hráčů</h4>
+        <p>
+          Ke kartám hráčů je připojený archiv profilů z
+          <a href="https://www.stargate-game.cz/" target="_blank" rel="noopener">stargate-game.cz</a>
+          (staženo 29. 11. 2026) — avatar, medaile a text „Stránka o mně“. Hráči bez vlastního
+          avatara mají výchozí obrázek hry <code>obrazky/0.jpg</code>.
+        </p>
+
         <h4>Autoři</h4>
         <p>
           Archiv vytvořili <b>Zyrilliax</b> a <b>Droidik</b>.<br>
@@ -297,13 +306,13 @@
 
         <div class="info-version">
           <span class="info-version-lbl">Verze</span>
-          <span class="stamp" id="stamp">v1.14 · build 2026-11-30</span>
+          <span class="stamp" id="stamp">v1.15 · build 2026-11-30</span>
         </div>
         
       </div>
     </div>
 
 
-    <script src="js/app.js?v=8" defer></script>
+    <script src="js/app.js?v=9" defer></script>
   </body>
 </html>
