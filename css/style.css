@@ -89,29 +89,6 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -3;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      900px 600px at 12% -10%,
-      color-mix(in srgb, var(--accent2) 22%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      800px 520px at 88% 0%,
-      color-mix(in srgb, var(--accent) 16%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      700px 700px at 50% 110%,
-      color-mix(in srgb, var(--accent3) 10%, transparent),
-      transparent 70%
-    );
-}
 body::after {
   content: "";
   position: fixed;
@@ -298,25 +275,6 @@ main {
   max-width: 820px;
   position: relative;
 }
-.hero::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -90px;
-  width: 520px;
-  height: 520px;
-  translate: -50% 0;
-  background: conic-gradient(
-    from 0deg,
-    transparent,
-    color-mix(in srgb, var(--accent) 26%, transparent),
-    transparent 45%
-  );
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.55;
-  z-index: -1;
-}
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -353,6 +311,219 @@ h1 {
   margin: 0;
   color: var(--muted);
   font-size: 15px;
+}
+
+/* ============ GATE (emblém nad vyhledávačem) ============ */
+.gate {
+  --gate-size: 148px;
+  width: var(--gate-size);
+  height: var(--gate-size);
+  margin: 0 auto clamp(14px, 1.8vw, 18px);
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+}
+.gate > * {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 50%;
+}
+/* záře pod celou branou */
+.gate-aura {
+  inset: -20%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 30%, transparent),
+    transparent 68%
+  );
+  filter: blur(16px);
+  opacity: 0.6;
+  z-index: 0;
+  animation: gateAura 7.5s ease-in-out infinite;
+}
+/* horizont — pulzující „vodní hladina" uvnitř prstence */
+.gate-horizon {
+  inset: 15.25%;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 42%,
+    #f2ffff 0%,
+    #8fe9e2 6%,
+    #2fc0c0 18%,
+    #2268b8 42%,
+    #3a2f92 68%,
+    #0d0920 96%
+  );
+  box-shadow:
+    0 0 26px color-mix(in srgb, var(--accent) 48%, transparent),
+    inset 0 0 24px rgba(3, 7, 16, 0.7),
+    inset 0 0 3px rgba(255, 255, 255, 0.5);
+  z-index: 1;
+  animation: gatePulse 5.5s ease-in-out infinite;
+}
+/* kroužky na hladině */
+.gate-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    transparent 0 54%,
+    color-mix(in srgb, #ffffff 45%, transparent) 63%,
+    transparent 72%
+  );
+  animation: gateRipple 5.2s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.gate-horizon::after {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 48%,
+    color-mix(in srgb, var(--accent) 80%, transparent) 66%,
+    #ffffff 75%,
+    color-mix(in srgb, var(--accent) 90%, #fff) 80%,
+    transparent 92%
+  );
+  filter: blur(4px);
+  opacity: 0.6;
+  animation: gateSpin 16s linear infinite;
+}
+/* prstenec — kreslený jako vektor, aby byl přesně kruhový */
+.gate-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 3;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 34%, transparent));
+}
+.gate-svg .s1 {
+  stop-color: var(--accent);
+}
+.gate-svg .s2 {
+  stop-color: var(--accent2);
+}
+.gate-svg .s3 {
+  stop-color: var(--accent3);
+}
+.g-band {
+  stroke: url(#gateGrad);
+  stroke-width: 24;
+  opacity: 0.5;
+}
+.g-ticks {
+  stroke: color-mix(in srgb, var(--accent) 45%, #ffffff);
+  stroke-width: 9;
+  stroke-dasharray: 2 12.31;
+  opacity: 0.8;
+}
+.g-frame {
+  stroke: url(#gateGrad);
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.g-rim2 {
+  stroke: url(#gateGrad);
+  stroke-width: 2;
+  opacity: 0.9;
+}
+.g-ticks-rot {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  animation: gateSpin 72s linear infinite;
+}
+.g-sweep {
+  stroke: #eaffff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 46 391;
+  opacity: 0.8;
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  animation: gateSpin 9s linear infinite;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 80%, transparent));
+}
+.g-chev path {
+  fill: var(--c-gold);
+  opacity: 0.6;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.65));
+  animation: gateChev 6.3s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.7s);
+}
+@keyframes gateSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gatePulse {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(0.985);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+@keyframes gateAura {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+@keyframes gateChev {
+  0%,
+  68%,
+  100% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+@keyframes gateRipple {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.7;
+  }
+  70% {
+    opacity: 0.16;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+html[data-theme="light"] .gate-aura {
+  opacity: 0.4;
+}
+html[data-theme="light"] .gate-horizon {
+  background: radial-gradient(
+    circle at 50% 42%,
+    #ffffff 0%,
+    #b6f4ee 8%,
+    #55d8cf 24%,
+    #4b9fd8 50%,
+    #6a5cc0 76%,
+    #2b2350 98%
+  );
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--accent) 32%, transparent),
+    inset 0 0 18px rgba(20, 40, 70, 0.42);
+}
+html[data-theme="light"] .gate-svg {
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 26%, transparent));
 }
 
 /* ============ SEARCH ============ */
@@ -1143,6 +1314,9 @@ select:focus {
 }
 
 @media (max-width: 760px) {
+  .gate {
+    --gate-size: 130px;
+  }
   .top {
     flex-wrap: wrap;
     gap: 8px;
@@ -1191,6 +1365,9 @@ select:focus {
   }
 }
 @media (max-width: 640px) {
+  .gate {
+    --gate-size: 116px;
+  }
   .tab {
     padding: 8px 11px;
     font-size: 12px;
