@@ -714,6 +714,112 @@ html[data-theme="light"] .gate-svg {
   color: var(--muted);
   font-size: 13.5px;
 }
+/* ---------- načítání ---------- */
+.notice-loading h3 {
+  color: var(--accent);
+}
+.notice-loading p {
+  margin-bottom: 10px;
+}
+.loadbar {
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+.loadbar i {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  animation: loadbar 1.15s ease-in-out infinite;
+}
+@keyframes loadbar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadbar i {
+    animation: none;
+    width: 100%;
+    opacity: 0.55;
+  }
+}
+/* ---------- pořadí v tabulce věků ---------- */
+.rankhead {
+  text-align: right;
+  white-space: nowrap;
+}
+.rankcell {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+.rk {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rk1 {
+  color: #ffd24a;
+  text-shadow:
+    0 0 5px rgba(255, 210, 80, 1),
+    0 0 12px rgba(255, 190, 50, 0.9),
+    0 0 24px rgba(255, 170, 30, 0.65),
+    0 0 40px rgba(255, 150, 20, 0.4);
+}
+.rk2 {
+  color: #c7e5ff;
+  text-shadow:
+    0 0 3px rgba(150, 210, 255, 0.9),
+    0 0 10px rgba(110, 185, 255, 0.55),
+    0 0 20px rgba(90, 165, 245, 0.3);
+}
+.rk3 {
+  color: #e0913f;
+  text-shadow:
+    0 0 4px rgba(230, 150, 65, 0.95),
+    0 0 11px rgba(205, 115, 40, 0.65),
+    0 0 20px rgba(190, 100, 30, 0.35);
+}
+.rk4 {
+  color: #3fdc74;
+  font-weight: 600;
+}
+.rk0 {
+  color: var(--txt);
+  font-weight: 500;
+}
+html[data-theme="light"] .rk1 {
+  color: #a87200;
+  text-shadow:
+    0 0 5px rgba(255, 195, 50, 0.95),
+    0 0 14px rgba(255, 175, 25, 0.7),
+    0 0 26px rgba(255, 160, 20, 0.45);
+}
+html[data-theme="light"] .rk2 {
+  color: #2e8fd6;
+  text-shadow:
+    0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 8px rgba(90, 165, 225, 0.55),
+    0 0 16px rgba(75, 150, 215, 0.3);
+}
+html[data-theme="light"] .rk4 {
+  color: #0f8f45;
+}
+html[data-theme="light"] .rk3 {
+  color: #9a5312;
+  text-shadow:
+    0 0 4px rgba(210, 125, 45, 0.85),
+    0 0 11px rgba(185, 100, 30, 0.5),
+    0 0 20px rgba(170, 90, 25, 0.3);
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -791,6 +897,103 @@ html[data-theme="light"] .gate-svg {
   background: color-mix(in srgb, currentColor 14%, transparent);
   border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
   box-shadow: 0 0 26px -8px currentColor;
+}
+.avatar.has-img {
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel-2);
+}
+.avatar.has-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* ---------- profil z archivu ---------- */
+.parchiv {
+  margin: 16px 0 0;
+  padding: 12px 14px 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 15px;
+  background: var(--panel-2);
+}
+.parchiv-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.parchiv-t {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.parchiv-d {
+  font-size: 11px;
+  color: var(--muted);
+}
+.medaile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 5px;
+  font-size: 11.5px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-gold) 35%, transparent);
+  background: color-mix(in srgb, var(--c-gold) 12%, transparent);
+  color: var(--txt);
+}
+.medal img {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.medal.noimg i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--c-gold);
+}
+.ptext {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--txt);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ptext.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.ptext-more {
+  margin-top: 7px;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  cursor: pointer;
+}
+.ptext-more:hover {
+  color: var(--accent2);
 }
 .head-txt {
   min-width: 0;
