@@ -714,6 +714,109 @@ html[data-theme="light"] .gate-svg {
   color: var(--muted);
   font-size: 13.5px;
 }
+/* ---------- načítání ---------- */
+.notice-loading h3 {
+  color: var(--accent);
+}
+.notice-loading p {
+  margin-bottom: 10px;
+}
+.loadbar {
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+.loadbar i {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  animation: loadbar 1.15s ease-in-out infinite;
+}
+@keyframes loadbar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadbar i {
+    animation: none;
+    width: 100%;
+    opacity: 0.55;
+  }
+}
+/* ---------- pořadí v tabulce věků ---------- */
+.rankhead {
+  text-align: right;
+  white-space: nowrap;
+}
+.rankcell {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+.rk {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rk1 {
+  color: #ffd24a;
+  text-shadow:
+    0 0 5px rgba(255, 210, 80, 1),
+    0 0 12px rgba(255, 190, 50, 0.9),
+    0 0 24px rgba(255, 170, 30, 0.65),
+    0 0 40px rgba(255, 150, 20, 0.4);
+}
+.rk2 {
+  color: #e8f1fd;
+  text-shadow:
+    0 0 5px rgba(225, 240, 255, 0.95),
+    0 0 12px rgba(185, 215, 255, 0.7),
+    0 0 24px rgba(160, 195, 255, 0.45);
+}
+.rk3 {
+  color: #e0913f;
+  text-shadow:
+    0 0 4px rgba(230, 150, 65, 0.95),
+    0 0 11px rgba(205, 115, 40, 0.65),
+    0 0 20px rgba(190, 100, 30, 0.35);
+}
+.rk4 {
+  color: var(--accent);
+  font-weight: 600;
+}
+.rk0 {
+  color: var(--txt);
+  font-weight: 500;
+}
+html[data-theme="light"] .rk1 {
+  color: #a87200;
+  text-shadow:
+    0 0 5px rgba(255, 195, 50, 0.95),
+    0 0 14px rgba(255, 175, 25, 0.7),
+    0 0 26px rgba(255, 160, 20, 0.45);
+}
+html[data-theme="light"] .rk2 {
+  color: #56637a;
+  text-shadow:
+    0 0 5px rgba(150, 180, 220, 0.9),
+    0 0 13px rgba(120, 155, 205, 0.55),
+    0 0 22px rgba(110, 145, 200, 0.3);
+}
+html[data-theme="light"] .rk3 {
+  color: #9a5312;
+  text-shadow:
+    0 0 4px rgba(210, 125, 45, 0.85),
+    0 0 11px rgba(185, 100, 30, 0.5),
+    0 0 20px rgba(170, 90, 25, 0.3);
+}
 .chips {
   display: flex;
   flex-wrap: wrap;

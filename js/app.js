@@ -22,6 +22,16 @@
     return { meta: {}, ages: [], records: [] };
   }
   var DATA = emptyData();
+  // "loading" dokud data/archiv.json nedorazí, pak "ready", při chybě "error"
+  var DATA_STATE = "loading";
+  var DATA_ERROR = "";
+  function loadingNotice() {
+    return (
+      '<div class="notice notice-loading"><h3>Načítání…</h3>' +
+      "<p>Stahuji archiv, chvilku strpení.</p>" +
+      '<div class="loadbar"><i></i></div></div>'
+    );
+  }
 
   /* ---------- profily hráčů z archivu (data/profily.json) ---------- */
   // výchozí avatar: stejný obrázek, jaký servíruje hra; lokální kopie kvůli offline
@@ -436,6 +446,71 @@
     );
   }
 
+  /* ---------- pořadí v rámci věku (planety, populace) ---------- */
+  // pro každý věk se spočítá pořadí hráčů podle planet a podle populace;
+  // stejná hodnota = stejné pořadí (1., 1., 3., …)
+  var RANKS = { planety: new Map(), populace: new Map() };
+  var RANK_KEYS = ["planety", "populace"];
+  var RANK_TITLE = { planety: "Umístění v planetách", populace: "Umístění v populaci" };
+  function buildRanks() {
+    RANK_KEYS.forEach(function (key) {
+      var byAge = new Map();
+      (DATA.records || []).forEach(function (r) {
+        if (!r || !r.nick || r[key] == null) return;
+        var arr = byAge.get(r.vek);
+        if (!arr) {
+          arr = [];
+          byAge.set(r.vek, arr);
+        }
+        arr.push(r);
+      });
+      var out = new Map();
+      byAge.forEach(function (arr, vek) {
+        arr.sort(function (a, b) {
+          return b[key] - a[key];
+        });
+        var m = new Map(),
+          prev = null,
+          prevRank = 0;
+        arr.forEach(function (r, i) {
+          if (prev === null || r[key] !== prev) {
+            prevRank = i + 1;
+            prev = r[key];
+          }
+          m.set(r.nick, prevRank);
+        });
+        out.set(vek, m);
+      });
+      RANKS[key] = out;
+    });
+  }
+  // 1.–3. má vlastní barvu, 4.–20. společnou, zbytek neutrální
+  function rankLevel(rank) {
+    return rank <= 3 ? rank : rank <= 20 ? 4 : 0;
+  }
+  function numCell(r, key) {
+    return '<td class="num">' + (r[key] == null ? '<span class="empty">—</span>' : fmt(r[key])) + "</td>";
+  }
+  function rankCell(r, key) {
+    if (r[key] == null) return '<td class="rankcell"><span class="empty">—</span></td>';
+    var m = RANKS[key].get(r.vek);
+    var rank = m ? m.get(r.nick) : null;
+    if (rank == null) return '<td class="rankcell"><span class="empty">—</span></td>';
+    return (
+      '<td class="rankcell"><span class="rk rk' +
+      rankLevel(rank) +
+      '" title="' +
+      RANK_TITLE[key] +
+      " v " +
+      esc(ageLabel(r.vek)) +
+      ". věku: " +
+      rank +
+      '.">' +
+      rank +
+      ".</span></td>"
+    );
+  }
+
   /* ---------- karta hráče ---------- */
   // avatar: z archivu profilů, jinak výchozí obrázek hry (0.jpg)
   function avatarHtml(nick, cls) {
@@ -462,10 +537,14 @@
     if (!pr) return "";
 
     var medals = "";
-    if (pr.m && pr.m.length) {
+    // medaile za umístění se nezobrazují – umístění je vidět v tabulce věků
+    var medalList = (pr.m || []).filter(function (m) {
+      return !/umístěn/i.test((m && m[0]) || "");
+    });
+    if (medalList.length) {
       medals =
         '<div class="medaile">' +
-        pr.m
+        medalList
           .map(function (m) {
             var label = esc(m[0]);
             if (m[1])
@@ -659,12 +738,10 @@
             })
             .join(" ") || '<span class="empty">—</span>') +
           "</td>" +
-          '<td class="num">' +
-          (isAdmin ? '<span class="empty">—</span>' : fmt(r.planety)) +
-          "</td>" +
-          '<td class="num">' +
-          (isAdmin ? '<span class="empty">—</span>' : fmt(r.populace)) +
-          "</td>" +
+          numCell(r, "planety") +
+          rankCell(r, "planety") +
+          numCell(r, "populace") +
+          rankCell(r, "populace") +
           "</tr>"
         );
       })
@@ -721,9 +798,11 @@
       '<th class="sortable" data-sort="planety" style="text-align:right;cursor:pointer">Planety' +
       (CARD_SORT.key === "planety" ? (CARD_SORT.dir > 0 ? " ▲" : " ▼") : "") +
       "</th>" +
+      '<th class="rankhead" title="Umístění v počtu planet v daném věku">Pořadí</th>' +
       '<th class="sortable" data-sort="populace" style="text-align:right;cursor:pointer">Populace' +
       (CARD_SORT.key === "populace" ? (CARD_SORT.dir > 0 ? " ▲" : " ▼") : "") +
       "</th>" +
+      '<th class="rankhead" title="Umístění v populaci v daném věku">Pořadí</th>' +
       "</tr></thead><tbody>" +
       rows +
       "</tbody></table></div>" +
@@ -1356,7 +1435,9 @@
     if (!ages.length) {
       ageSelect.innerHTML = "<option>—</option>";
       ageBody.innerHTML =
-        '<div class="notice"><h3>Zatím žádné věky</h3><p>Pro tuhle hru nejsou v datech žádné věky.</p></div>';
+        DATA_STATE === "loading"
+          ? loadingNotice()
+          : '<div class="notice"><h3>Zatím žádné věky</h3><p>Pro tuhle hru nejsou v datech žádné věky.</p></div>';
       return;
     }
     ageSelect.innerHTML = ages
@@ -2269,7 +2350,7 @@
     var body = document.getElementById("statsBody");
     if (!body) return;
     if (!DATA.records.length) {
-      body.innerHTML = '<div class="notice"><h3>Zatím žádná data</h3></div>';
+      body.innerHTML = DATA_STATE === "loading" ? loadingNotice() : '<div class="notice"><h3>Zatím žádná data</h3></div>';
       return;
     }
     var st = computeStats();
@@ -2378,28 +2459,43 @@
   function updateHeader() {
     var g = GAMES[current],
       nAges = (DATA.ages || []).length;
-    document.getElementById("dataLine").textContent = DATA.records.length
-      ? g.name +
-        " · " +
-        nAges +
-        " " +
-        plural(nAges, "věk", "věky", "věků") +
-        " · " +
-        players.size +
-        " " +
-        plural(players.size, "hráč", "hráči", "hráčů") +
-        (window.innerWidth < 520
-          ? ""
-          : " · " + DATA.records.length + " " + plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
-      : "archiv " + g.name + " je prázdný";
+    document.getElementById("dataLine").textContent =
+      DATA_STATE === "loading"
+        ? "archiv se načítá…"
+        : DATA_STATE === "error"
+          ? "archiv se nepodařilo načíst"
+          : DATA.records.length
+            ? g.name +
+              " · " +
+              nAges +
+              " " +
+              plural(nAges, "věk", "věky", "věků") +
+              " · " +
+              players.size +
+              " " +
+              plural(players.size, "hráč", "hráči", "hráčů") +
+              (window.innerWidth < 520
+                ? ""
+                : " · " +
+                  DATA.records.length +
+                  " " +
+                  plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
+            : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.15 · build 2026-11-30";
+    if (stamp) stamp.textContent = "v1.16 · build 2026-12-03";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
     document.getElementById("gameWeb").classList.toggle("active", current === "web");
   }
   function emptyState() {
+    if (DATA_STATE === "loading") return loadingNotice();
+    if (DATA_STATE === "error")
+      return (
+        '<div class="notice"><h3>Archiv se nepodařilo načíst</h3><p>' +
+        esc(DATA_ERROR || "Zkuste stránku obnovit.") +
+        "</p></div>"
+      );
     var g = GAMES[current];
     return (
       '<div class="notice"><h3>Archiv ' +
@@ -2411,13 +2507,14 @@
   function refresh() {
     if (DATA.records && DATA.records.length) {
       var r = document.getElementById("results");
-      if (r && /je zatím prázdný/.test(r.textContent)) r.innerHTML = "";
+      if (r && /je zatím prázdný|Načítání/.test(r.textContent)) r.innerHTML = "";
     }
     AGE_LABELS = {};
     (DATA.ages || []).forEach(function (a) {
       if (a && a.vek != null) AGE_LABELS[a.vek] = a.label != null ? a.label : a.vek;
     });
     buildIndex();
+    buildRanks();
     renderAges();
     renderStats();
     updateHeader();
@@ -2515,6 +2612,7 @@
         if (b) b.classList.toggle("active", i === 0);
       });
     }
+    DATA_STATE = "ready";
     refresh();
     applyUrl();
   }
@@ -2538,8 +2636,11 @@
     })
     .then(applyArchive)
     .catch(function (err) {
+      DATA_STATE = "error";
+      DATA_ERROR = "Chyba při stahování " + DATA_URL + " (" + err.message + ").";
       var line = document.getElementById("dataLine");
       if (line) line.textContent = "archiv se nepodařilo načíst (" + err.message + ")";
+      refresh();
       console.error("Načtení " + DATA_URL + " selhalo:", err);
     });
 })();
