@@ -777,9 +777,10 @@ html[data-theme="light"] .gate-svg {
 .rk2 {
   color: #c7e5ff;
   text-shadow:
-    0 0 3px rgba(150, 210, 255, 0.9),
-    0 0 10px rgba(110, 185, 255, 0.55),
-    0 0 20px rgba(90, 165, 245, 0.3);
+    0 0 3px rgba(255, 255, 255, 0.95),
+    0 0 12px rgba(90, 165, 225, 0.6),
+    0 0 26px rgba(75, 150, 215, 0.4),
+    0 0 46px rgba(65, 140, 205, 0.25);
 }
 .rk3 {
   color: #e0913f;
