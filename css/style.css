@@ -775,11 +775,11 @@ html[data-theme="light"] .gate-svg {
     0 0 40px rgba(255, 150, 20, 0.4);
 }
 .rk2 {
-  color: #e8f1fd;
+  color: #c7e5ff;
   text-shadow:
-    0 0 5px rgba(225, 240, 255, 0.95),
-    0 0 12px rgba(185, 215, 255, 0.7),
-    0 0 24px rgba(160, 195, 255, 0.45);
+    0 0 3px rgba(150, 210, 255, 0.9),
+    0 0 10px rgba(110, 185, 255, 0.55),
+    0 0 20px rgba(90, 165, 245, 0.3);
 }
 .rk3 {
   color: #e0913f;
@@ -789,7 +789,7 @@ html[data-theme="light"] .gate-svg {
     0 0 20px rgba(190, 100, 30, 0.35);
 }
 .rk4 {
-  color: var(--accent);
+  color: #3fdc74;
   font-weight: 600;
 }
 .rk0 {
@@ -804,11 +804,14 @@ html[data-theme="light"] .rk1 {
     0 0 26px rgba(255, 160, 20, 0.45);
 }
 html[data-theme="light"] .rk2 {
-  color: #56637a;
+  color: #2e8fd6;
   text-shadow:
-    0 0 5px rgba(150, 180, 220, 0.9),
-    0 0 13px rgba(120, 155, 205, 0.55),
-    0 0 22px rgba(110, 145, 200, 0.3);
+    0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 8px rgba(90, 165, 225, 0.55),
+    0 0 16px rgba(75, 150, 215, 0.3);
+}
+html[data-theme="light"] .rk4 {
+  color: #0f8f45;
 }
 html[data-theme="light"] .rk3 {
   color: #9a5312;
