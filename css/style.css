@@ -1387,6 +1387,83 @@ select:focus {
   color: var(--muted);
 }
 
+/* ============ SÍŇ SLÁVY ============ */
+.hof-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line-soft);
+}
+.hof-row:last-child {
+  border-bottom: 0;
+}
+.hof-row .rk {
+  flex: none;
+  width: 26px;
+  text-align: right;
+}
+.hof-row .avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  box-shadow: none;
+}
+.hof-who {
+  flex: 1;
+  min-width: 0;
+}
+.hof-nick,
+.hof-who small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hof-nick {
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.hof-nick:hover {
+  color: var(--accent);
+}
+.hof-who small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.hof-who small a {
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+.hof-val {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hof-row.lead {
+  padding: 4px 0 12px;
+}
+.hof-row.lead .avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+}
+.hof-row.lead .rk,
+.hof-row.lead .hof-nick {
+  font-size: 17px;
+}
+.hof-row.lead .hof-val {
+  font-size: 16px;
+}
+.hof-more {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* ============ LEGEND ============ */
 .legend-grid {
   display: grid;

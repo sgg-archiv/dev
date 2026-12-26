@@ -953,7 +953,8 @@
       starts = [];
     terms.forEach(function (t) {
       var n = norm(t);
-      var hit = byNorm.get(n);
+      // přesný nick má přednost, ať se nezamění třeba „Ada“ a „ada“
+      var hit = players.has(t) ? t : byNorm.get(n);
       if (hit) {
         if (exact.indexOf(hit) < 0) exact.push(hit);
         return;
@@ -1040,6 +1041,8 @@
       params.push("tab=veky");
       if (nav.rasa) params.push("rasa=" + encodeURIComponent(nav.rasa));
       if (nav.mode !== "race" && nav.vek != null) params.push("vek=" + nav.vek);
+    } else if (nav.tab === "hall") {
+      params.push("tab=sin-slavy");
     } else {
       var q = input.value.trim();
       if (q && results.children.length) params.push("q=" + encodeURIComponent(q).replace(/%2C/gi, ","));
@@ -1099,6 +1102,8 @@
       nav.tab = "ages";
       nav.rasa = rasa;
       nav.vek = vek;
+    } else if (tab === "sin-slavy") {
+      showTab("hall");
     } else {
       showTab("search");
       nav.tab = "search";
@@ -1305,7 +1310,7 @@
   var views = {
     search: document.getElementById("view-search"),
     ages: document.getElementById("view-ages"),
-    stats: document.getElementById("view-stats"),
+    hall: document.getElementById("view-hall"),
   };
   function showTab(v) {
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
@@ -1314,7 +1319,8 @@
     Object.keys(views).forEach(function (k) {
       views[k].hidden = k !== v;
     });
-    nav.tab = v === "ages" ? "ages" : "search";
+    nav.tab = v;
+    if (v === "hall") renderHall();
   }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
     tab.addEventListener("click", function () {
@@ -2261,198 +2267,192 @@
     if (e.key === "Escape") helpModal.classList.remove("on");
   });
 
-  /* ---------- statistiky ---------- */
-  function computeStats() {
-    var byAge = {};
-    DATA.records.forEach(function (r) {
-      (byAge[r.vek] = byAge[r.vek] || []).push(r);
-    });
-    var roleCount = {},
-      raceRole = {},
-      firstP = {},
-      firstPop = {},
-      raceFirst = {};
-    Object.keys(byAge).forEach(function (v) {
-      var recs = byAge[v],
-        best = null,
-        bestPop = null,
-        raceP = {};
-      recs.forEach(function (r) {
-        var f = roleOf(r);
-        if (f) {
-          roleCount[f] = roleCount[f] || {};
-          roleCount[f][r.nick] = (roleCount[f][r.nick] || 0) + 1;
-          if (r.rasa) {
-            raceRole[r.rasa] = raceRole[r.rasa] || {};
-            raceRole[r.rasa][f] = raceRole[r.rasa][f] || {};
-            raceRole[r.rasa][f][r.nick] = (raceRole[r.rasa][f][r.nick] || 0) + 1;
-          }
-        }
-        if (r.planety != null) {
-          if (!best || r.planety > best.planety) best = r;
-          if (r.rasa) raceP[r.rasa] = (raceP[r.rasa] || 0) + r.planety;
-        }
-        if (r.populace != null && (!bestPop || r.populace > bestPop.populace)) bestPop = r;
-      });
-      if (best) firstP[best.nick] = (firstP[best.nick] || 0) + 1;
-      if (bestPop) firstPop[bestPop.nick] = (firstPop[bestPop.nick] || 0) + 1;
-      var rk = Object.keys(raceP).sort(function (a, b) {
-        return raceP[b] - raceP[a];
-      })[0];
-      if (rk) raceFirst[rk] = (raceFirst[rk] || 0) + 1;
-    });
-    return {
-      roleCount: roleCount,
-      raceRole: raceRole,
-      firstP: firstP,
-      firstPop: firstPop,
-      raceFirst: raceFirst,
-      ages: Object.keys(byAge).length,
-    };
+  /* ---------- síň slávy ---------- */
+  var HALL_LIMIT = 10;
+  var hallFor = null; // pro kterou hru je síň slávy vykreslená (počítá se až při otevření)
+  // admini a NPC se do rekordů a prvních míst nepočítají
+  function isNpc(nick) {
+    return /^(tartarus|ashrak)$/i.test(nick);
   }
-  function topList(obj, limit) {
-    return Object.keys(obj || {})
-      .map(function (k) {
-        return [k, obj[k]];
+  function competes(r) {
+    return !(
+      isNpc(r.nick) ||
+      roleOf(r) === "admin" ||
+      (r.status || []).indexOf("admin") >= 0 ||
+      (r.rasa && norm(r.rasa) === "admin")
+    );
+  }
+  function ageLink(vek) {
+    return '<a href="#" data-age="' + vek + '">' + esc(ageLabel(vek)) + ". věk</a>";
+  }
+  function agesNote(veky) {
+    return (veky.length === 1 ? "věk " : "věky ") + veky.map(ageLabel).join(", ");
+  }
+  // seřadí, přidá pořadí (stejná hodnota = stejné pořadí) a ořízne na HALL_LIMIT
+  function hallTop(items) {
+    var arr = items
+      .filter(function (x) {
+        return x.val > 0;
       })
       .sort(function (a, b) {
-        return b[1] - a[1] || a[0].localeCompare(b[0], "cs");
-      })
-      .slice(0, limit || 10);
+        return b.val - a.val || a.nick.localeCompare(b.nick, "cs");
+      });
+    arr.forEach(function (x, i) {
+      x.rank = i && arr[i - 1].val === x.val ? arr[i - 1].rank : i + 1;
+    });
+    var top = arr.slice(0, HALL_LIMIT);
+    var last = top[top.length - 1];
+    top.more = arr.filter(function (x, i) {
+      return i >= HALL_LIMIT && x.val === last.val;
+    }).length;
+    return top;
   }
-  function rankTable(title, rows, unit) {
-    if (!rows.length) return "";
+  function computeHall() {
+    var KEYS = ["planety", "populace"];
+    var best = { planety: new Map(), populace: new Map() }; // vek -> nejvyšší hodnota
+    players.forEach(function (p) {
+      p.recs.forEach(function (r) {
+        if (!competes(r)) return;
+        KEYS.forEach(function (k) {
+          if (r[k] > (best[k].get(r.vek) || 0)) best[k].set(r.vek, r[k]);
+        });
+      });
+    });
+
+    var out = {};
+    function add(key, nick, val, note, plain) {
+      (out[key] = out[key] || []).push({ nick: nick, val: val, note: note, plain: plain || "" });
+    }
+    players.forEach(function (p) {
+      if (isNpc(p.nick)) return;
+      var max = {},
+        sum = { planety: 0, populace: 0 },
+        first = { planety: [], populace: [] },
+        roles = { vudce: [], zastupce: [], ministr: [] };
+      p.recs.forEach(function (r) {
+        var f = roleOf(r);
+        if (roles[f]) roles[f].push(r);
+        if (!competes(r)) return;
+        KEYS.forEach(function (k) {
+          if (!r[k]) return;
+          sum[k] += r[k];
+          if (r[k] === best[k].get(r.vek)) first[k].push(r.vek);
+        });
+        ["planety", "populace", "sila"].forEach(function (k) {
+          // 2147483647 je přetečená hodnota ve starých tabulkách, ne skutečná síla
+          if (r[k] == null || r[k] === 2147483647) return;
+          if (!max[k] || r[k] > max[k][k]) max[k] = r;
+        });
+      });
+      Object.keys(max).forEach(function (k) {
+        var r = max[k];
+        add("max_" + k, p.nick, r[k], ageLink(r.vek) + (r.rasa ? " · " + esc(r.rasa) : ""));
+      });
+      KEYS.forEach(function (k) {
+        var t = agesNote(first[k]);
+        add("first_" + k, p.nick, first[k].length, esc(t), t);
+        add("sum_" + k, p.nick, sum[k], p.recs.length + " " + plural(p.recs.length, "věk", "věky", "věků"));
+      });
+      Object.keys(roles).forEach(function (f) {
+        var byRace = {};
+        roles[f].forEach(function (r) {
+          if (r.rasa) byRace[r.rasa] = (byRace[r.rasa] || 0) + 1;
+        });
+        var t = Object.keys(byRace)
+          .sort(function (a, b) {
+            return byRace[b] - byRace[a];
+          })
+          .map(function (x) {
+            return x + " " + byRace[x] + "×";
+          })
+          .join(", ");
+        add("role_" + f, p.nick, roles[f].length, esc(t), t);
+      });
+      var a = ageLabel(p.recs[0].vek),
+        b = ageLabel(p.last.vek);
+      add("ages", p.nick, p.recs.length, a === b ? "věk " + esc(a) : "věky " + esc(a) + "–" + esc(b));
+    });
+    return out;
+  }
+  function hallCard(title, items, unit) {
+    var top = hallTop(items || []);
+    if (!top.length) return "";
+    var solo = !top[1] || top[1].rank > 1; // jediný vítěz dostane větší řádek
     return (
-      '<div class="gov"><h4>' +
+      '<div class="gov hof"><h4>' +
       esc(title) +
       "</h4>" +
-      rows
-        .map(function (it, i) {
+      top
+        .map(function (x, i) {
           return (
-            '<div class="gov-row"><b>' +
-            (i + 1) +
-            ".</b><span>" +
-            '<a href="#" data-nick="' +
-            esc(it[0]) +
-            '" class="rolechip r-obcan" style="border:0;background:none;padding:0;text-decoration:none"><i class="dot"></i>' +
-            esc(it[0]) +
-            "</a>" +
-            '<span style="margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:12px">' +
-            it[1] +
-            "×</span></span></div>"
+            '<div class="hof-row' +
+            (solo && !i ? " lead" : "") +
+            '"><span class="rk rk' +
+            rankLevel(x.rank) +
+            '">' +
+            x.rank +
+            ".</span>" +
+            avatarHtml(x.nick, "r-none") +
+            '<div class="hof-who"><a href="#" class="hof-nick" data-nick="' +
+            esc(x.nick) +
+            '">' +
+            esc(x.nick) +
+            '</a><small title="' +
+            esc(x.plain) +
+            '">' +
+            x.note +
+            '</small></div><b class="hof-val">' +
+            fmt(x.val) +
+            (unit || "") +
+            "</b></div>"
           );
         })
         .join("") +
+      (top.more
+        ? '<p class="hof-more">+ ' +
+          top.more +
+          " " +
+          plural(top.more, "další hráč", "další hráči", "dalších hráčů") +
+          " se stejným výsledkem</p>"
+        : "") +
       "</div>"
     );
   }
-  function renderStats() {
-    var body = document.getElementById("statsBody");
-    if (!body) return;
+  function renderHall() {
+    var body = document.getElementById("hallBody");
+    if (views.hall.hidden || hallFor === current) return;
     if (!DATA.records.length) {
-      body.innerHTML = DATA_STATE === "loading" ? loadingNotice() : '<div class="notice"><h3>Zatím žádná data</h3></div>';
+      body.innerHTML = emptyState();
       return;
     }
-    var st = computeStats();
-    var roleBlocks = [
-      "vudce",
-      "zastupce",
-      "ministr",
-      "admin",
-      "moderator",
-      "veteran",
-      "ucitel",
-      "rs",
-      "novacek",
-    ]
-      .map(function (f) {
-        var rows = topList(st.roleCount[f], 10);
-        if (!rows.length) return "";
-        return (
-          '<div class="gov"><h4>' +
-          esc(roleLabel(f)) +
-          " — nejčastěji</h4>" +
-          rows
-            .map(function (it, i) {
-              return (
-                '<div class="gov-row"><b>' +
-                (i + 1) +
-                ".</b><span>" +
-                '<a href="#" data-nick="' +
-                esc(it[0]) +
-                '" class="rolechip ' +
-                roleCls(f) +
-                '" style="text-decoration:none"><i class="dot"></i>' +
-                esc(it[0]) +
-                "</a>" +
-                '<span style="margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:12px">' +
-                it[1] +
-                "×</span></span></div>"
-              );
-            })
-            .join("") +
-          "</div>"
-        );
-      })
-      .join("");
-
-    var firstBlocks =
-      rankTable("Nejčastěji 1. v planetách", topList(st.firstP, 10)) +
-      rankTable("Nejčastěji 1. v populaci", topList(st.firstPop, 10)) +
-      rankTable("Rasa nejčastěji první", topList(st.raceFirst, 10));
-
-    var raceBlocks = Object.keys(st.raceRole)
-      .sort(function (a, b) {
-        return a.localeCompare(b, "cs");
-      })
-      .map(function (rasa) {
-        var rr = st.raceRole[rasa];
-        var lines = ["vudce", "zastupce", "ministr"]
-          .map(function (f) {
-            var t = topList(rr[f], 1)[0];
-            if (!t) return "";
-            return (
-              '<div class="gov-row"><b>' +
-              esc(roleLabel(f)) +
-              '</b><span><span class="rolechip ' +
-              roleCls(f) +
-              '">' +
-              '<i class="dot"></i>' +
-              esc(t[0]) +
-              '</span><span style="margin-left:6px;color:var(--muted);font-size:11px">' +
-              t[1] +
-              "×</span></span></div>"
-            );
-          })
-          .join("");
-        var first = st.raceFirst[rasa] || 0;
-        return (
-          '<div class="gov"><h4>' +
-          esc(rasa) +
-          "</h4>" +
-          lines +
-          '<div class="gov-row"><b>První</b><span>' +
-          first +
-          "×</span></div></div>"
-        );
-      })
-      .join("");
-
+    hallFor = current;
+    var h = computeHall();
+    function section(title, cards) {
+      cards = cards.join("");
+      return cards
+        ? '<div class="section-title">' + title + '</div><div class="gov-grid">' + cards + "</div>"
+        : "";
+    }
     body.innerHTML =
-      '<div class="stats" style="margin:0 0 18px">' +
-      tile(st.ages, "věků") +
-      tile(players.size, "hráčů") +
-      tile(DATA.records.length, "záznamů") +
-      "</div>" +
-      '<div class="section-title">Funkce — kdo jich měl nejvíc</div><div class="gov-grid">' +
-      roleBlocks +
-      "</div>" +
-      '<div class="section-title">První místa</div><div class="gov-grid">' +
-      firstBlocks +
-      "</div>" +
-      '<div class="section-title">Rasy</div><div class="gov-grid">' +
-      raceBlocks +
-      "</div>";
+      section("Rekordy jednoho věku", [
+        hallCard("Nejvíc planet", h.max_planety),
+        hallCard("Největší populace", h.max_populace),
+        hallCard("Největší síla", h.max_sila),
+      ]) +
+      section("Nejvíckrát první", [
+        hallCard("1. místo v planetách", h.first_planety, "×"),
+        hallCard("1. místo v populaci", h.first_populace, "×"),
+      ]) +
+      section("Nejvíckrát ve vládě", [
+        hallCard("Vůdce", h.role_vudce, "×"),
+        hallCard("Zástupce", h.role_zastupce, "×"),
+        hallCard("Ministr", h.role_ministr, "×"),
+      ]) +
+      section("Za celou historii", [
+        hallCard("Planety celkem", h.sum_planety),
+        hallCard("Populace celkem", h.sum_populace),
+        hallCard("Nejvíc věků ve hře", h.ages),
+      ]);
   }
 
   /* ---------- start ---------- */
@@ -2482,7 +2482,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.16 · build 2026-12-03";
+    if (stamp) stamp.textContent = "v1.17 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
@@ -2516,7 +2516,8 @@
     buildIndex();
     buildRanks();
     renderAges();
-    renderStats();
+    hallFor = null;
+    renderHall();
     updateHeader();
     if (!DATA.records.length) results.innerHTML = emptyState();
   }

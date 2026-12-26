@@ -38,6 +38,14 @@ Data pocházejí ze závěrečných tabulek hry:
 -  [Web archív – kronika-sg.wz.cz/tabulky*](https://web.archive.org/web/*/kronika-sg.wz.cz/tabulky*)
 -  [stargate-game.cz/atlantis/tabulky/](https://www.stargate-game.cz/atlantis/tabulky/)
 
+## Síň slávy
+
+Záložka „Síň slávy“ (`?tab=sin-slavy`) se počítá v prohlížeči z `data/archiv.json`, zvlášť pro každou hru. Žádný další datový soubor nepotřebuje.
+
+- Rekordy a první místa nepočítají adminy a NPC (Tartarus, Ashrak).
+- V rekordech jednoho věku je každý hráč jen jednou, se svým nejlepším výsledkem.
+- Stejná hodnota znamená stejné pořadí; při shodě na prvním místě ve věku se první místo počítá všem.
+
 ## Profily hráčů
 
 Druhý datový soubor je `data/profily.json` — profily stažené z herních stránek hráčů (29. 11. 2026). Klíč `profily` je mapa nick → profil; chybějící údaj znamená, že ho hráč nemá.
