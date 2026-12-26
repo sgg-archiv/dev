@@ -37,6 +37,8 @@ Data pocházejí ze závěrečných tabulek hry:
 -  [Web archív – kronika-sg.wz.cz/tabulky*](https://web.archive.org/web/*/kronika-sg.wz.cz/tabulky*)
 -  [stargate-game.cz/atlantis/tabulky/](https://www.stargate-game.cz/atlantis/tabulky/)
 
+V 1. věku hra adminy nevede v tabulce hráčů, ale jen na stránce věku jako „Správci hry“ ([tabulky/age001](https://www.stargate-game.cz/tabulky/age001/)). V archivu proto chyběl 1. věk adminů (Seikos měl 111 věků místo 112); doplňuje je `dopln_adminy_vek1.py` – deset adminů 1. věku s `funkce: "admin"` a příznakem `admin` ve `status` (ostatní statusy jako veterán či moderátor zůstávají).
+
 ## Síň slávy
 
 Záložka „Síň slávy“ (`?tab=sin-slavy`) se počítá v prohlížeči z `data/archiv.json`, zvlášť pro každou hru. Aliance (`&sekce=aliance`) navíc čte `data/aliance.json` a jsou jen za SG-1.
