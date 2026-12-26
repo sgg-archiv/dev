@@ -132,6 +132,10 @@
   function plural(n, one, few, many) {
     return n === 1 ? one : n >= 2 && n <= 4 ? few : many;
   }
+  // „Admin“ není rasa – hra ho tak jen někde vede v tabulkách
+  function isAdminRasa(rasa) {
+    return !!rasa && norm(rasa) === "admin";
+  }
   function roleOf(rec) {
     var f = rec.funkce;
     if (f && ROLES[f]) return f;
@@ -1064,10 +1068,10 @@
     return urlParams(["tab=veky", "vek=" + vek]);
   }
   function hrefRace(rasa) {
-    return urlParams(["tab=veky", "rasa=" + encodeURIComponent(rasa)]);
+    return urlParams(["tab=rasy", "rasa=" + encodeURIComponent(rasa)]);
   }
   function hrefRaceAge(rasa, vek) {
-    return urlParams(["tab=veky", "rasa=" + encodeURIComponent(rasa), "vek=" + vek]);
+    return urlParams(["tab=rasy", "rasa=" + encodeURIComponent(rasa), "vek=" + vek]);
   }
   function hrefGameNick(k, nick) {
     var p = ["q=" + encodeURIComponent(nick).replace(/%2C/gi, ",")];
@@ -1083,6 +1087,10 @@
       params.push("tab=veky");
       if (nav.rasa) params.push("rasa=" + encodeURIComponent(nav.rasa));
       if (nav.mode !== "race" && nav.vek != null) params.push("vek=" + nav.vek);
+    } else if (nav.tab === "races") {
+      params.push("tab=rasy");
+      if (nav.rasa) params.push("rasa=" + encodeURIComponent(nav.rasa));
+      if (nav.mode === "raceAge" && nav.vek != null) params.push("vek=" + nav.vek);
     } else if (nav.tab === "hall") {
       params.push("tab=sin-slavy");
       if (nav.sekce === "rasy") params.push("sekce=rasy");
@@ -1124,16 +1132,26 @@
     nav.rasa = "";
     nav.vek = null;
 
-    if (tab === "veky") {
-      showTab("ages");
-      if (rasa && vek != null) {
-        showRaceAge(rasa, vek);
-        nav.mode = "raceAge";
-      } else if (rasa) {
-        showRace(rasa);
-        nav.mode = "race";
+    if (tab === "veky" || tab === "rasy") {
+      if (rasa) {
+        // rasa patří do záložky Rasy (fungují i staré odkazy ?tab=veky&rasa=…)
+        if (vek != null) {
+          showRaceAge(rasa, vek);
+          nav.mode = "raceAge";
+        } else {
+          showRace(rasa);
+          nav.mode = "race";
+        }
+        nav.tab = "races";
+        nav.rasa = rasa;
+        nav.vek = vek;
+      } else if (tab === "rasy") {
+        showTab("races");
+        nav.mode = "age";
+        nav.tab = "races";
       } else {
-        var vv = vek != null ? vek : AGE_VIEW.vek;
+        showTab("ages");
+        var vv = vek != null ? vek : null;
         if (vv != null) {
           AGE_VIEW.race = "";
           ageSelect.value = String(vv);
@@ -1142,10 +1160,10 @@
           renderAgePlayers();
         }
         nav.mode = "age";
+        nav.tab = "ages";
+        nav.rasa = rasa;
+        nav.vek = vek;
       }
-      nav.tab = "ages";
-      nav.rasa = rasa;
-      nav.vek = vek;
     } else if (tab === "sin-slavy") {
       var sekce = p.get("sekce");
       nav.sekce = sekce === "rasy" || sekce === "aliance" ? sekce : "hraci";
@@ -1362,11 +1380,12 @@
   var views = {
     search: document.getElementById("view-search"),
     ages: document.getElementById("view-ages"),
+    races: document.getElementById("view-races"),
     hall: document.getElementById("view-hall"),
   };
   // přepínače (záložky, hra, sekce síně slávy) jsou odkazy se skutečnou URL,
   // takže jdou otevřít v nové kartě; href se drží podle aktuální hry a záložky
-  var TAB_PARAMS = { search: [], ages: ["tab=veky"], hall: ["tab=sin-slavy"] };
+  var TAB_PARAMS = { search: [], ages: ["tab=veky"], races: ["tab=rasy"], hall: ["tab=sin-slavy"] };
   function updateNavHrefs() {
     Object.keys(TAB_PARAMS).forEach(function (v) {
       var a = document.querySelector('.tab[data-view="' + v + '"]');
@@ -1374,7 +1393,14 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-game]"), function (a) {
       var k = a.getAttribute("data-game");
-      var p = nav.tab === "ages" ? ["tab=veky"] : nav.tab === "hall" ? ["tab=sin-slavy"] : [];
+      var p =
+        nav.tab === "ages"
+          ? ["tab=veky"]
+          : nav.tab === "races"
+            ? ["tab=rasy"]
+            : nav.tab === "hall"
+              ? ["tab=sin-slavy"]
+              : [];
       if (k !== "sg1") p.unshift("hra=" + encodeURIComponent(k));
       a.setAttribute("href", "?" + p.join("&"));
     });
@@ -1394,6 +1420,7 @@
     });
     nav.tab = v;
     updateNavHrefs();
+    if (v === "races") renderRaces();
     if (v === "hall") renderHall();
   }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
@@ -1402,18 +1429,23 @@
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       var v = tab.getAttribute("data-view");
-      if (v === "ages") {
-        // navrat na cisty pohled veku (zrusi pripadny filtr rasy)
-        var vv = AGE_VIEW.vek != null ? AGE_VIEW.vek : Number(ageSelect.value);
+      if (v === "races") {
         nav.mode = "age";
         nav.rasa = "";
-        if (vv) {
-          AGE_VIEW.race = "";
-          ageSelect.value = String(vv);
-          renderAgeChips(vv);
-          showAge(vv, true);
-          nav.vek = vv;
-        }
+        nav.vek = null;
+        renderRaces();
+      }
+      if (v === "ages") {
+        // Věky se otevřou bez vybraného věku – věk si vybereš až tady
+        AGE_VIEW.vek = null;
+        AGE_VIEW.race = "";
+        ageSelect.value = "";
+        renderAgeChips();
+        ageBody.innerHTML = "";
+        ageDates.style.display = "none";
+        nav.mode = "age";
+        nav.rasa = "";
+        nav.vek = null;
       }
       showTab(v);
       syncUrl(true);
@@ -1523,24 +1555,36 @@
           : '<div class="notice"><h3>Zatím žádné věky</h3><p>Pro tuhle hru nejsou v datech žádné věky.</p></div>';
       return;
     }
-    ageSelect.innerHTML = ages
-      .map(function (a) {
-        var lbl = ageLabel(a.vek);
-        var txt = typeof lbl === "number" ? lbl + ". věk" : String(lbl);
-        return '<option value="' + a.vek + '">' + txt + (a.rasa ? " · " + esc(a.rasa) : "") + "</option>";
-      })
-      .join("");
-    var withData = ages.filter(function (a) {
-      return DATA.records.some(function (r) {
-        return r.vek === a.vek;
-      });
-    });
-    var start = (withData[0] || ages[0]).vek;
-    ageSelect.value = start;
-    renderAgeChips(start);
-    showAge(start);
+    ageSelect.innerHTML =
+      '<option value="">Vyber věk…</option>' +
+      ages
+        .map(function (a) {
+          var lbl = ageLabel(a.vek);
+          var txt = typeof lbl === "number" ? lbl + ". věk" : String(lbl);
+          return '<option value="' + a.vek + '">' + txt + (a.rasa ? " · " + esc(a.rasa) : "") + "</option>";
+        })
+        .join("");
+    // Věky se otevřou bez vybraného věku, věk si vybereš až tady
+    ageSelect.value = "";
+    AGE_VIEW.vek = null;
+    nav.vek = null;
+    nav.rasa = "";
+    nav.mode = "age";
+    renderAgeChips();
+    ageBody.innerHTML = "";
   }
   ageSelect.addEventListener("change", function () {
+    if (ageSelect.value === "") {
+      AGE_VIEW.vek = null;
+      nav.vek = null;
+      nav.rasa = "";
+      nav.mode = "age";
+      renderAgeChips();
+      ageBody.innerHTML = "";
+      ageDates.style.display = "none";
+      syncUrl(true);
+      return;
+    }
     var v = Number(ageSelect.value);
     showAge(v);
     renderAgeChips(v);
@@ -1614,7 +1658,7 @@
         cntP++;
       }
       if (r.populace != null) totPop += r.populace;
-      if (r.rasa) raceSet[r.rasa] = 1;
+      if (r.rasa && !isAdminRasa(r.rasa)) raceSet[r.rasa] = 1;
     });
     var stats =
       tile(recs.length, "hráčů") +
@@ -1654,7 +1698,7 @@
     // --- seřazení ras
     var byRace = {};
     recs.forEach(function (r) {
-      if (!r.rasa) return;
+      if (!r.rasa || isAdminRasa(r.rasa)) return;
       var x = (byRace[r.rasa] = byRace[r.rasa] || { n: 0, p: 0, pop: 0, cp: 0 });
       x.n++;
       if (r.planety != null) {
@@ -1738,7 +1782,7 @@
     // --- hráči podle ras
     var byRacePlayers = {};
     recs.forEach(function (r) {
-      if (!r.rasa) return;
+      if (!r.rasa || isAdminRasa(r.rasa)) return;
       (byRacePlayers[r.rasa] = byRacePlayers[r.rasa] || []).push(r);
     });
     var raceCards = Object.keys(byRacePlayers)
@@ -1974,7 +2018,7 @@
             esc(r.nick) +
             "</a></td>" +
             '<td class="rasa">' +
-            esc(r.rasa || "—") +
+            esc(r.rasa && !isAdminRasa(r.rasa) ? r.rasa : "—") +
             "</td>" +
             "<td>" +
             (f
@@ -2046,12 +2090,55 @@
       })
       .join("");
   }
+  /* ---------- záložka Rasy: výběr rasy ze selectu ---------- */
+  var racesBody = document.getElementById("racesBody");
+  var racesHero = document.querySelector("#view-races .hero");
+  var raceSelect = document.getElementById("raceSelect");
+  function renderRaceSelect(aktivni) {
+    if (!raceSelect) return;
+    var names = {};
+    DATA.records.forEach(function (r) {
+      if (r.rasa && !isAdminRasa(r.rasa)) names[r.rasa] = 1;
+    });
+    raceSelect.innerHTML =
+      '<option value="">Vyber rasu…</option>' +
+      Object.keys(names)
+        .sort(function (a, b) {
+          return a.localeCompare(b, "cs");
+        })
+        .map(function (n) {
+          return '<option value="' + esc(n) + '">' + esc(n) + "</option>";
+        })
+        .join("");
+    raceSelect.value = aktivni || "";
+  }
+  function renderRaces() {
+    // bez vybrané rasy je v záložce jen selection box
+    if (racesHero) racesHero.hidden = false;
+    if (racesBody) racesBody.innerHTML = "";
+    renderRaceSelect("");
+    if (!DATA.records.length && racesBody) racesBody.innerHTML = emptyState();
+  }
+  if (raceSelect)
+    raceSelect.addEventListener("change", function () {
+      if (raceSelect.value === "") {
+        nav.mode = "age";
+        nav.rasa = "";
+        nav.vek = null;
+        renderRaces();
+        syncUrl(true);
+        return;
+      }
+      showRace(raceSelect.value);
+      nav.mode = "race";
+      nav.rasa = raceSelect.value;
+      nav.vek = null;
+      syncUrl(true);
+    });
   function showRaceAge(rasa, vek) {
-    showTab("ages");
-    var cb = document.getElementById("ageChips");
-    if (cb) cb.style.display = "none";
-    if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "none";
-    ageDates.style.display = "none";
+    showTab("races");
+    if (racesHero) racesHero.hidden = true;
+    if (raceSelect) raceSelect.value = rasa;
     var recs = DATA.records.filter(function (r) {
       return r.vek === vek && r.rasa === rasa;
     });
@@ -2144,7 +2231,7 @@
         );
       })
       .join("");
-    ageBody.innerHTML =
+    racesBody.innerHTML =
       '<div class="hero" style="text-align:left;max-width:none;margin-bottom:10px">' +
       '<p style="margin:0 0 6px"><a href="' +
       esc(hrefRace(rasa)) +
@@ -2171,11 +2258,9 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function showRace(rasa) {
-    showTab("ages");
-    ageDates.style.display = "none";
-    var chipBox = document.getElementById("ageChips");
-    if (chipBox) chipBox.style.display = "none";
-    if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "none";
+    showTab("races");
+    if (racesHero) racesHero.hidden = true;
+    if (raceSelect) raceSelect.value = rasa;
     var byAge = {};
     DATA.records.forEach(function (r) {
       if (r.rasa !== rasa) return;
@@ -2205,7 +2290,7 @@
         return b - a;
       });
     if (!veky.length) {
-      ageBody.innerHTML = '<div class="notice"><h3>' + esc(rasa) + "</h3><p>Žádná data.</p></div>";
+      racesBody.innerHTML = '<div class="notice"><h3>' + esc(rasa) + "</h3><p>Žádná data.</p></div>";
       return;
     }
     var tot = { n: 0, p: 0, pop: 0 };
@@ -2261,11 +2346,10 @@
         );
       })
       .join("");
-    ageBody.innerHTML =
+    racesBody.innerHTML =
       '<div class="hero" style="text-align:left;max-width:none;margin-bottom:10px"><h1 style="font-size:clamp(24px,3vw,34px)">' +
       esc(rasa) +
-      "</h1>" +
-      "<p>Statistiky rasy napříč věky</p></div>" +
+      "</h1></div>" +
       '<div class="chips" style="margin:0 0 16px">' +
       veky
         .map(function (v) {
@@ -2730,11 +2814,6 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-hall]"), function (b) {
       b.setAttribute("aria-pressed", String(b.getAttribute("data-hall") === nav.sekce));
     });
-    document.getElementById("hallNote").textContent = ali
-      ? "Aliance jsou dvě až pět ras, které spolu v daném věku hrály. Tabulka uvádí jen součet za alianci, ne jednotlivé hráče. Data jsou za věky 21–112, kde je hra zveřejnila."
-      : races
-        ? "Součet za všechny hráče rasy v jednom věku. Silná rasa může být v rekordech víckrát, pokaždé s jiným věkem. Vyvrhelové se nepočítají."
-        : "Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.";
     if (ali) {
       body.innerHTML =
         section("Rekordy", [
@@ -2824,7 +2903,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.31 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.34 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
@@ -2860,6 +2939,12 @@
     renderAges();
     hallFor = null;
     renderHall();
+    if (nav.tab === "races") {
+      nav.mode = "age";
+      nav.rasa = "";
+      nav.vek = null;
+      renderRaces();
+    }
     updateHeader();
     updateNavHrefs();
     if (!DATA.records.length) results.innerHTML = emptyState();

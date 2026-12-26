@@ -114,6 +114,7 @@
       <nav class="tabs" role="tablist">
         <a class="tab active" data-view="search" role="tab" href="?">Hledat</a>
         <a class="tab" data-view="ages" role="tab" href="?tab=veky">Věky</a>
+        <a class="tab" data-view="races" role="tab" href="?tab=rasy">Rasy</a>
         <a class="tab" data-view="hall" role="tab" href="?tab=sin-slavy">Síň slávy</a>
       </nav>
       <button class="icon-btn" id="helpBtn" aria-label="Info" title="Info">
@@ -197,7 +198,6 @@
 
           <div class="eyebrow"><i></i><span id="dataLine">archiv načítán…</span></div>
           <h1>Kdo byl kdo v každém věku</h1>
-          <p>Napiš nick — našeptávač doplní, historie ukáže rasu, vládu, planety i populace.</p>
         </div>
 
         <form class="searchwrap" id="searchForm" autocomplete="off">
@@ -233,7 +233,6 @@
       <section class="view" id="view-ages" hidden>
         <div class="hero" style="text-align: left; max-width: none">
           <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Věky &amp; vlády</h1>
-          <p>Vedení ras a nejlepší hráči podle planet v konkrétním věku.</p>
         </div>
         <div class="toolbar">
           <select id="ageSelect" aria-label="Vyber věk"></select>
@@ -243,11 +242,21 @@
         <div id="ageBody"></div>
       </section>
 
+      <!-- ============ RASY VIEW ============ -->
+      <section class="view" id="view-races" hidden>
+        <div class="hero" style="text-align: left; max-width: none">
+          <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Rasy</h1>
+        </div>
+        <div class="toolbar">
+          <select id="raceSelect" aria-label="Vyber rasu"></select>
+        </div>
+        <div id="racesBody"></div>
+      </section>
+
       <!-- ============ SÍŇ SLÁVY ============ -->
       <section class="view" id="view-hall" hidden>
         <div class="hero" style="text-align: left; max-width: none">
           <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Síň slávy</h1>
-          <p id="hallNote">Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.</p>
         </div>
         <div class="hof-switch" role="group" aria-label="Sekce síně slávy">
           <a data-hall="hraci" aria-pressed="true" href="?tab=sin-slavy">Hráči</a>
@@ -313,13 +322,13 @@
 
         <div class="info-version">
           <span class="info-version-lbl">Verze</span>
-          <span class="stamp" id="stamp">v1.31 · build 2026-12-26</span>
+          <span class="stamp" id="stamp">v1.34 · build 2026-12-26</span>
         </div>
         
       </div>
     </div>
 
 
-    <script src="js/app.js?v=23" defer></script>
+    <script src="js/app.js?v=26" defer></script>
   </body>
 </html>
