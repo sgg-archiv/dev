@@ -1668,33 +1668,6 @@
       tile(Object.keys(raceSet).length || "—", "ras") +
       (aliRows.length ? tile(aliRows.length, "aliancí") : "");
 
-    // --- vedení ras
-    var gov = {};
-    recs.forEach(function (r) {
-      var f = roleOf(r);
-      if (!f || ["vudce", "zastupce", "ministr"].indexOf(f) < 0) return;
-      if (!r.rasa) return;
-      gov[r.rasa] = gov[r.rasa] || { vudce: [], zastupce: [], ministr: [] };
-      gov[r.rasa][f].push(r.nick);
-    });
-    var govHtml = Object.keys(gov)
-      .sort(function (a, b) {
-        return a.localeCompare(b, "cs");
-      })
-      .map(function (rasa) {
-        var g = gov[rasa];
-        return (
-          '<div class="gov"><h4>' +
-          esc(rasa) +
-          "</h4>" +
-          govRow("Vůdce", g.vudce, "vudce") +
-          govRow("Zástupce", g.zastupce, "zastupce") +
-          govRow("Ministři", g.ministr, "ministr") +
-          "</div>"
-        );
-      })
-      .join("");
-
     // --- seřazení ras
     var byRace = {};
     recs.forEach(function (r) {
@@ -1919,14 +1892,11 @@
       '<div class="stats" style="margin:0 0 6px">' +
       stats +
       "</div>" +
-      (govHtml
-        ? '<div class="section-title">Vedení ras</div><div class="gov-grid">' + govHtml + "</div>"
-        : "") +
+      (raceHtml ? '<div class="section-title">Seřazení ras</div>' + raceHtml : "") +
+      aliHtml +
       (raceCards
         ? '<div class="section-title">Hráči podle ras</div><div class="race-tables">' + raceCards + "</div>"
         : "") +
-      (raceHtml ? '<div class="section-title">Seřazení ras</div>' + raceHtml : "") +
-      aliHtml +
       '<div class="section-title">Hráči</div>' +
       '<div class="toolbar" style="margin-bottom:12px">' +
       '<input id="ageFilter" type="text" placeholder="filtr nicku…" style="flex:1; min-width:180px; padding:11px 14px; border-radius:13px; border:1px solid var(--line); background:var(--panel); color:var(--txt); font-size:14px">' +
@@ -2440,32 +2410,6 @@
       rows +
       "</tbody></table></div>";
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-  function govRow(label, arr, role) {
-    arr = arr || [];
-    if (!arr.length)
-      return '<div class="gov-row"><b>' + esc(label) + '</b><span class="empty">—</span></div>';
-    return (
-      '<div class="gov-row"><b>' +
-      esc(label) +
-      "</b><span>" +
-      arr
-        .map(function (n) {
-          return (
-            '<a href="' +
-            esc(hrefNick(n)) +
-            '" data-nick="' +
-            esc(n) +
-            '" class="rolechip ' +
-            roleCls(role) +
-            '" style="text-decoration:none"><i class="dot"></i>' +
-            esc(n) +
-            "</a>"
-          );
-        })
-        .join("") +
-      "</span></div>"
-    );
   }
   function govRowOld(label, arr, role) {
     var inner = arr.length
