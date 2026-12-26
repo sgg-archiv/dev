@@ -627,8 +627,10 @@
       badges += '<span class="badge ' + roleCls(lastRole) + '">' + esc(roleLabel(lastRole)) + "</span>";
     playedElsewhere(p.nick).forEach(function (k) {
       badges +=
-        '<button type="button" class="badge game-link r-' +
+        '<a class="badge game-link r-' +
         k +
+        '" href="' +
+        esc(hrefGameNick(k, p.nick)) +
         '" data-goto="' +
         k +
         '" data-nick="' +
@@ -640,7 +642,7 @@
         GAMES[k].name +
         '">' +
         GAME_ICON[k] +
-        "</button>";
+        "</a>";
     });
 
     var strip = recs
@@ -691,7 +693,9 @@
         var f = isAdmin ? "admin" : roleOf(r);
         return (
           "<tr>" +
-          '<td class="num"><a href="#" data-age="' +
+          '<td class="num"><a href="' +
+          esc(hrefAge(r.vek)) +
+          '" data-age="' +
           r.vek +
           '" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">' +
           esc(ageLabel(r.vek)) +
@@ -700,7 +704,9 @@
           (isAdmin ? " admin" : "") +
           '">' +
           (r.rasa
-            ? '<a href="#" data-race="' +
+            ? '<a href="' +
+              esc(hrefRace(r.rasa)) +
+              '" data-race="' +
               esc(r.rasa) +
               '" data-race-age="' +
               r.vek +
@@ -890,7 +896,9 @@
           }
         }
         return (
-          '<button type="button" class="sug" data-nick="' +
+          '<a class="sug" href="' +
+          esc(hrefNick(n)) +
+          '" data-nick="' +
           esc(n) +
           '" role="option">' +
           '<i class="sug-dot ' +
@@ -909,7 +917,7 @@
           '<span class="sug-why">' +
           p.recs.length +
           " věků</span>" +
-          "</button>"
+          "</a>"
         );
       })
       .join("");
@@ -1009,8 +1017,10 @@
               var p = it.p,
                 f = roleOf(p.last);
               return (
-                '<button type="button" class="chip ' +
+                '<a class="chip ' +
                 roleCls(colorRole(p, f)) +
+                '" href="' +
+                esc(hrefNick(p.nick)) +
                 '" data-nick="' +
                 esc(p.nick) +
                 '">' +
@@ -1018,7 +1028,7 @@
                 esc(p.nick) +
                 "<small>věk " +
                 p.last.vek +
-                "</small></button>"
+                "</small></a>"
               );
             })
             .join("") +
@@ -1040,6 +1050,30 @@
   var urlMute = false; // pri obnove z historie se nezapisuje novy stav
   var urlDepth = 0; // kolik hledani je v historii
   var nav = { tab: "search", mode: "age", vek: null, rasa: "", sekce: "hraci" }; // co je zrovna na obrazovce
+
+  // každý odkaz v aplikaci míří na skutečnou URL (stejný tvar, jaký skládá syncUrl),
+  // aby šel otevřít v nové kartě prostředním tlačítkem nebo přes ctrl+klik
+  function urlParams(params) {
+    if (current !== "sg1") params.unshift("hra=" + encodeURIComponent(current));
+    return "?" + params.join("&");
+  }
+  function hrefNick(nick) {
+    return urlParams(["q=" + encodeURIComponent(nick).replace(/%2C/gi, ",")]);
+  }
+  function hrefAge(vek) {
+    return urlParams(["tab=veky", "vek=" + vek]);
+  }
+  function hrefRace(rasa) {
+    return urlParams(["tab=veky", "rasa=" + encodeURIComponent(rasa)]);
+  }
+  function hrefRaceAge(rasa, vek) {
+    return urlParams(["tab=veky", "rasa=" + encodeURIComponent(rasa), "vek=" + vek]);
+  }
+  function hrefGameNick(k, nick) {
+    var p = ["q=" + encodeURIComponent(nick).replace(/%2C/gi, ",")];
+    if (k !== "sg1") p.unshift("hra=" + encodeURIComponent(k));
+    return "?" + p.join("&");
+  }
 
   function syncUrl(push) {
     if (urlMute) return;
@@ -1178,6 +1212,8 @@
   sugBox.addEventListener("click", function (e) {
     var b = e.target.closest(".sug");
     if (!b) return;
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     var nick = b.getAttribute("data-nick");
     input.value = replaceTerm(input.value, nick);
     hideSuggest();
@@ -1191,6 +1227,9 @@
     submit();
   }
   document.addEventListener("click", function (e) {
+    // ctrl/cmd/shift klik nebo jiné než levé tlačítko necháme prohlížeči,
+    // aby odkaz otevřel v nové kartě (odkazy mají skutečnou URL)
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     // rozbalení dlouhého textu z archivu profilů
     var exp = e.target.closest("[data-expand]");
     if (exp) {
@@ -1325,6 +1364,27 @@
     ages: document.getElementById("view-ages"),
     hall: document.getElementById("view-hall"),
   };
+  // přepínače (záložky, hra, sekce síně slávy) jsou odkazy se skutečnou URL,
+  // takže jdou otevřít v nové kartě; href se drží podle aktuální hry a záložky
+  var TAB_PARAMS = { search: [], ages: ["tab=veky"], hall: ["tab=sin-slavy"] };
+  function updateNavHrefs() {
+    Object.keys(TAB_PARAMS).forEach(function (v) {
+      var a = document.querySelector('.tab[data-view="' + v + '"]');
+      if (a) a.setAttribute("href", urlParams(TAB_PARAMS[v].slice()));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-game]"), function (a) {
+      var k = a.getAttribute("data-game");
+      var p = nav.tab === "ages" ? ["tab=veky"] : nav.tab === "hall" ? ["tab=sin-slavy"] : [];
+      if (k !== "sg1") p.unshift("hra=" + encodeURIComponent(k));
+      a.setAttribute("href", "?" + p.join("&"));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-hall]"), function (a) {
+      var sec = a.getAttribute("data-hall");
+      var p = ["tab=sin-slavy"];
+      if (sec === "rasy" || sec === "aliance") p.push("sekce=" + sec);
+      a.setAttribute("href", urlParams(p));
+    });
+  }
   function showTab(v) {
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
       t.classList.toggle("active", t.getAttribute("data-view") === v);
@@ -1333,10 +1393,14 @@
       views[k].hidden = k !== v;
     });
     nav.tab = v;
+    updateNavHrefs();
     if (v === "hall") renderHall();
   }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
-    tab.addEventListener("click", function () {
+    tab.addEventListener("click", function (e) {
+      // ctrl/cmd/shift klik nebo prostřední tlačítko necháme prohlížeči (odkaz je skutečná URL)
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
       var v = tab.getAttribute("data-view");
       if (v === "ages") {
         // navrat na cisty pohled veku (zrusi pripadny filtr rasy)
@@ -1614,9 +1678,13 @@
           esc(k) +
           '" style="cursor:pointer"><td class=\'num\'>' +
           (i + 1) +
-          "</td><td>" +
+          "</td><td><a href='" +
+          esc(hrefRace(k)) +
+          "' data-race='" +
           esc(k) +
-          "</td><td class='num'>" +
+          "' style='color:inherit;text-decoration:none;border-bottom:1px dotted currentColor'>" +
+          esc(k) +
+          "</a></td><td class='num'>" +
           x.n +
           "</td><td class='num'>" +
           fmt(x.p) +
@@ -1727,7 +1795,9 @@
                 '<div class="gov-row"><b>' +
                 (i + 1) +
                 ".</b><span>" +
-                '<a href="#" data-nick="' +
+                '<a href="' +
+                esc(hrefNick(r.nick)) +
+                '" data-nick="' +
                 esc(r.nick) +
                 '" class="' +
                 roleCls(colorRole(r, f)) +
@@ -1775,7 +1845,9 @@
             })
             .map(function (n) {
               return (
-                '<a href="#" data-nick="' +
+                '<a href="' +
+                esc(hrefNick(n)) +
+                '" data-nick="' +
                 esc(n) +
                 '" class="rolechip ' +
                 meta.cls +
@@ -1883,7 +1955,9 @@
             "<tr><td class='num'>" +
             (i + 1) +
             "</td>" +
-            '<td><a href="#" data-nick="' +
+            '<td><a href="' +
+            esc(hrefNick(r.nick)) +
+            '" data-nick="' +
             esc(r.nick) +
             '" class="' +
             roleCls(colorRole(r, f)) +
@@ -1950,7 +2024,15 @@
         var t = typeof lbl === "number" ? lbl + "." : String(lbl);
         var on = a.vek === active ? ' style="border-color:currentColor;background:var(--hover)"' : "";
         return (
-          '<button type="button" class="chip" data-age="' + a.vek + '"' + on + ">" + esc(t) + "</button>"
+          '<a class="chip" href="' +
+          esc(hrefAge(a.vek)) +
+          '" data-age="' +
+          a.vek +
+          '"' +
+          on +
+          ">" +
+          esc(t) +
+          "</a>"
         );
       })
       .join("");
@@ -2000,7 +2082,9 @@
           "<tr><td class='num'>" +
             (i + 1) +
             "</td>" +
-            "<td><a href='#' data-nick='" +
+            "<td><a href='" +
+            esc(hrefNick(r.nick)) +
+            "' data-nick='" +
             esc(r.nick) +
             "' class='" +
             roleCls(colorRole(r, f)) +
@@ -2053,7 +2137,9 @@
       .join("");
     ageBody.innerHTML =
       '<div class="hero" style="text-align:left;max-width:none;margin-bottom:10px">' +
-      '<p style="margin:0 0 6px"><a href="#" data-race="' +
+      '<p style="margin:0 0 6px"><a href="' +
+      esc(hrefRace(rasa)) +
+      '" data-race="' +
       esc(rasa) +
       '" style="color:var(--accent);text-decoration:none">← ' +
       esc(rasa) +
@@ -2127,7 +2213,9 @@
             ? arr
                 .map(function (n) {
                   return (
-                    '<a href="#" data-nick="' +
+                    '<a href="' +
+                    esc(hrefNick(n)) +
+                    '" data-nick="' +
                     esc(n) +
                     '" class="rolechip ' +
                     roleCls(role) +
@@ -2140,7 +2228,9 @@
             : '<span class="empty">—</span>';
         }
         return (
-          "<tr><td class='num'><a href='#' data-age='" +
+          "<tr><td class='num'><a href='" +
+          esc(hrefAge(v)) +
+          "' data-age='" +
           v +
           "' style='color:inherit'>" +
           esc(ageLabel(v)) +
@@ -2171,13 +2261,15 @@
       veky
         .map(function (v) {
           return (
-            '<button type="button" class="chip" data-race-vek="' +
+            '<a class="chip" href="' +
+            esc(hrefRaceAge(rasa, v)) +
+            '" data-race-vek="' +
             v +
             '" data-rasa="' +
             esc(rasa) +
             '">' +
             esc(ageLabel(v)) +
-            "</button>"
+            "</a>"
           );
         })
         .join("") +
@@ -2206,7 +2298,9 @@
       arr
         .map(function (n) {
           return (
-            '<a href="#" data-nick="' +
+            '<a href="' +
+            esc(hrefNick(n)) +
+            '" data-nick="' +
             esc(n) +
             '" class="rolechip ' +
             roleCls(role) +
@@ -2325,7 +2419,9 @@
     );
   }
   function ageLink(vek) {
-    return '<a href="#" data-age="' + vek + '">' + esc(ageLabel(vek)) + ". věk</a>";
+    return (
+      '<a href="' + esc(hrefAge(vek)) + '" data-age="' + vek + '">' + esc(ageLabel(vek)) + ". věk</a>"
+    );
   }
   function recordNote(r) {
     return ageLink(r.vek) + (r.rasa ? " · " + esc(r.rasa) : "");
@@ -2450,7 +2546,9 @@
         });
         sums.get(vek).forEach(function (x, rasa) {
           var note =
-            '<a href="#" data-race-vek="' +
+            '<a href="' +
+            esc(hrefRaceAge(rasa, vek)) +
+            '" data-race-vek="' +
             vek +
             '" data-rasa="' +
             esc(rasa) +
@@ -2570,7 +2668,9 @@
             '<div class="hof-who">' +
             (ali
               ? '<span class="hof-nick ali">' + esc(x.nick) + "</span>"
-              : '<a href="#" class="hof-nick" ' +
+              : '<a href="' +
+                esc(races ? hrefRace(x.nick) : hrefNick(x.nick)) +
+                '" class="hof-nick" ' +
                 (races ? "data-race" : "data-nick") +
                 '="' +
                 esc(x.nick) +
@@ -2673,7 +2773,9 @@
       ]);
   }
   Array.prototype.forEach.call(document.querySelectorAll("[data-hall]"), function (b) {
-    b.addEventListener("click", function () {
+    b.addEventListener("click", function (e) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
       nav.sekce = b.getAttribute("data-hall");
       hallFor = null;
       renderHall();
@@ -2708,7 +2810,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.23 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.25 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
@@ -2745,6 +2847,7 @@
     hallFor = null;
     renderHall();
     updateHeader();
+    updateNavHrefs();
     if (!DATA.records.length) results.innerHTML = emptyState();
   }
   function switchGame(k, quiet) {
@@ -2761,17 +2864,12 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
-  document.getElementById("gameSg1").addEventListener("click", function () {
-    switchGame("sg1");
-  });
-  document.getElementById("gameSga").addEventListener("click", function () {
-    switchGame("sga");
-  });
-  document.getElementById("gameArch").addEventListener("click", function () {
-    switchGame("arch");
-  });
-  document.getElementById("gameWeb").addEventListener("click", function () {
-    switchGame("web");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-game]"), function (b) {
+    b.addEventListener("click", function (e) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      switchGame(b.getAttribute("data-game"));
+    });
   });
   document.querySelector(".brand").addEventListener("click", function () {
     document.querySelector('.tab[data-view="search"]').click();
