@@ -2017,7 +2017,7 @@
               : '<span class="empty">—</span>') +
             "</td>" +
             "<td>" +
-            sortStatuses(r.status)
+            (sortStatuses(r.status)
               .map(function (x) {
                 if (STATUSES[x])
                   return (
@@ -2041,8 +2041,7 @@
                   );
                 return "";
               })
-              .join(" ") ||
-          '<span class="empty">—</span>' +
+              .join(" ") || '<span class="empty">—</span>') +
             "</td>" +
             "<td class='num'>" +
             fmt(r.planety) +
@@ -2709,7 +2708,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.22 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.23 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
