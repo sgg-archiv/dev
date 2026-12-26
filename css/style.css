@@ -1346,6 +1346,55 @@ select:focus {
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 14px;
 }
+/* tabulky hráčů podle ras: pět sloupců se do mřížky karet nevejde, jdou přes celou šířku */
+.race-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 14px;
+}
+/* bez tohohle tabulka vytlačí kartu širší než obrazovka místo vlastního scrollování */
+.race-tables > .gov {
+  min-width: 0;
+}
+.race-tables table {
+  font-size: 12px;
+}
+.race-tables thead th,
+.race-tables tbody td {
+  padding: 7px 5px;
+}
+.race-tables thead th {
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+/* sloupec Funkce se smí zalomit na víc řádků */
+.race-tables .funkce {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.race-tables .rolechip {
+  font-size: 9.5px;
+  padding: 2px 5px;
+  white-space: normal;
+}
+.race-tables tbody td:nth-child(2) {
+  min-width: 80px;
+  overflow-wrap: anywhere;
+}
+/* odznak Platinum je široký, v úzké kartě stačí menší */
+.race-tables .funkce img.st-platinum {
+  height: 12px;
+}
+/* v třísloupcové mřížce je karta úzká, tak ať jde obsah využít */
+.race-tables > .gov {
+  padding: 14px 12px;
+}
+/* pořadí je v úzkém sloupci zarovnané vlevo, ať vlevo nezbývá prázdno */
+.race-tables tbody td.num:first-child {
+  text-align: left;
+}
 .gov {
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -1384,6 +1433,7 @@ select:focus {
   flex-wrap: wrap;
   gap: 6px;
 }
+
 .section-title {
   margin: 34px 0 14px;
   font-size: 12px;
@@ -1709,6 +1759,18 @@ select:focus {
   }
   .stats {
     grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  }
+  /* na úzkém displeji se tabulka ras vejde jen s menšími sloupci */
+  .race-tables thead th,
+  .race-tables tbody td {
+    padding: 7px 4px;
+  }
+  .race-tables table {
+    font-size: 11px;
+  }
+  .race-tables thead th {
+    font-size: 9px;
+    letter-spacing: 0.02em;
   }
 }
 @media (prefers-reduced-motion: reduce) {

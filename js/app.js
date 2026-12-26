@@ -1760,6 +1760,10 @@
           " (" +
           byRacePlayers[rasa].length +
           ")</h4>" +
+          '<div class="tablewrap" style="max-height:none"><table><thead><tr>' +
+          "<th>Umístění</th><th>Jméno</th><th>Funkce</th>" +
+          "<th style='text-align:right'>Planety</th><th style='text-align:right'>Populace</th>" +
+          "</tr></thead><tbody>" +
           list
             .map(function (r, i) {
               var f = roleOf(r);
@@ -1792,33 +1796,38 @@
                     "</span>";
               });
               return (
-                '<div class="gov-row"><b>' +
+                "<tr><td class='num'>" +
                 (i + 1) +
-                ".</b><span>" +
-                '<a href="' +
+                ".</td>" +
+                "<td><a href='" +
                 esc(hrefNick(r.nick)) +
-                '" data-nick="' +
+                "' data-nick='" +
                 esc(r.nick) +
-                '" class="' +
+                "' class='" +
                 roleCls(colorRole(r, f)) +
-                '" style="text-decoration:none;font-weight:600">' +
+                "' style='text-decoration:none;font-weight:600'>" +
                 esc(r.nick) +
-                "</a>" +
+                "</a></td>" +
+                "<td><div class='funkce'>" +
                 (f
                   ? '<span class="rolechip ' +
                     roleCls(f) +
-                    '" style="padding:1px 6px;font-size:10px">' +
+                    '"><i class="dot"></i>' +
                     esc(roleLabel(f)) +
                     "</span>"
-                  : "") +
-                st +
-                '<span style="margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:11px">' +
+                  : '<span class="empty">—</span>') +
+                (st ? " " + st : "") +
+                "</div></td>" +
+                "<td class='num'>" +
                 fmt(r.planety) +
-                "</span></span></div>"
+                "</td>" +
+                "<td class='num'>" +
+                fmt(r.populace) +
+                "</td></tr>"
               );
             })
             .join("") +
-          "</div>"
+          "</tbody></table></div></div>"
         );
       })
       .join("");
@@ -1870,7 +1879,7 @@
         ? '<div class="section-title">Vedení ras</div><div class="gov-grid">' + govHtml + "</div>"
         : "") +
       (raceCards
-        ? '<div class="section-title">Hráči podle ras</div><div class="gov-grid">' + raceCards + "</div>"
+        ? '<div class="section-title">Hráči podle ras</div><div class="race-tables">' + raceCards + "</div>"
         : "") +
       (raceHtml ? '<div class="section-title">Seřazení ras</div>' + raceHtml : "") +
       aliHtml +
@@ -2815,7 +2824,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.26 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.31 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
