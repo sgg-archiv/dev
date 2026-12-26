@@ -8,7 +8,7 @@
       name="description"
       content="Prohledávej hráče Stargate Game napříč věky — nick, rasa, vláda, planety, populace a statusy."
     />
-    <link rel="stylesheet" href="css/style.css?v=7" />
+    <link rel="stylesheet" href="css/style.css?v=8" />
     <!-- data se začnou stahovat dřív než app.js, ať start nečeká na dva dotazy za sebou -->
     <link rel="preload" href="data/archiv.json" as="fetch" type="application/json" crossorigin="anonymous" />
     <link rel="preload" href="data/profily.json" as="fetch" type="application/json" crossorigin="anonymous" />
@@ -105,6 +105,7 @@
       <nav class="tabs" role="tablist">
         <button class="tab active" data-view="search" role="tab">Hledat</button>
         <button class="tab" data-view="ages" role="tab">Věky</button>
+        <button class="tab" data-view="hall" role="tab">Síň slávy</button>
       </nav>
       <button class="icon-btn" id="helpBtn" aria-label="Info" title="Info">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
@@ -233,13 +234,13 @@
         <div id="ageBody"></div>
       </section>
 
-      <!-- ============ STATS VIEW ============ -->
-      <section class="view" id="view-stats" hidden>
+      <!-- ============ SÍŇ SLÁVY ============ -->
+      <section class="view" id="view-hall" hidden>
         <div class="hero" style="text-align: left; max-width: none">
-          <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Statistiky</h1>
-          <p>Souhrn za celou hru — funkce, první místa a rasy.</p>
+          <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Síň slávy</h1>
+          <p>Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.</p>
         </div>
-        <div id="statsBody"></div>
+        <div id="hallBody"></div>
       </section>
 
 <div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="Info">
@@ -298,13 +299,13 @@
 
         <div class="info-version">
           <span class="info-version-lbl">Verze</span>
-          <span class="stamp" id="stamp">v1.15 · build 2026-11-30</span>
+          <span class="stamp" id="stamp">v1.17 · build 2026-12-26</span>
         </div>
         
       </div>
     </div>
 
 
-    <script src="js/app.js?v=9" defer></script>
+    <script src="js/app.js?v=10" defer></script>
   </body>
 </html>
