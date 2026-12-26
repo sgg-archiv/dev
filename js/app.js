@@ -2171,6 +2171,35 @@
       }
       if (r.populace != null) totPop += r.populace;
     });
+    // chipy s ostatními věky téhle rasy, ať se dá přepnout i odsud
+    var vekyRasy = [];
+    DATA.records.forEach(function (r) {
+      if (r.rasa === rasa && vekyRasy.indexOf(r.vek) < 0) vekyRasy.push(r.vek);
+    });
+    vekyRasy.sort(function (a, b) {
+      return b - a;
+    });
+    var raceChips =
+      '<div class="chips" style="margin:0 0 16px">' +
+      vekyRasy
+        .map(function (v) {
+          var on = v === vek ? ' style="border-color:currentColor;background:var(--hover)"' : "";
+          return (
+            '<a class="chip" href="' +
+            esc(hrefRaceAge(rasa, v)) +
+            '" data-race-vek="' +
+            v +
+            '" data-rasa="' +
+            esc(rasa) +
+            '"' +
+            on +
+            ">" +
+            esc(ageLabel(v)) +
+            "</a>"
+          );
+        })
+        .join("") +
+      "</div>";
     var rows = uniq
       .map(function (r, i) {
         var f = (r.status || []).indexOf("admin") >= 0 ? "admin" : roleOf(r);
@@ -2245,6 +2274,7 @@
       " — " +
       esc(ageLabel(vek)) +
       ". věk</h1></div>" +
+      raceChips +
       '<div class="stats" style="margin:0 0 16px">' +
       tile(uniq.length, "hráčů") +
       tile(fmt(totP), "planet") +
@@ -2903,7 +2933,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.37 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.40 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");

@@ -158,19 +158,14 @@ button {
 .brand-txt {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   line-height: 1.15;
-  min-width: 0;
 }
 .brand-txt b {
   font-size: 14px;
   letter-spacing: 0.22em;
   font-weight: 700;
-}
-.brand-txt span {
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .tabs {
   display: flex;
