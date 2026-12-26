@@ -8,7 +8,7 @@
       name="description"
       content="Prohledávej hráče Stargate Game napříč věky — nick, rasa, vláda, planety, populace a statusy."
     />
-    <link rel="stylesheet" href="css/style.css?v=11" />
+    <link rel="stylesheet" href="css/style.css?v=12" />
     <!-- data se začnou stahovat dřív než app.js, ať start nečeká na tři dotazy za sebou -->
     <link rel="preload" href="data/archiv.json" as="fetch" type="application/json" crossorigin="anonymous" />
     <link rel="preload" href="data/profily.json" as="fetch" type="application/json" crossorigin="anonymous" />
@@ -23,9 +23,11 @@
         <div class="brand-txt"><b>SGG ARCHIV</b><span>věky · hráči · vlády</span></div>
       </div>
       <div class="game-switch" role="group" aria-label="Přepnutí herních tabulek">
-        <button
+        <a
           class="icon-btn active"
           id="gameSg1"
+          data-game="sg1"
+          href="?"
           title="Přepnout na tabulky SG-1"
           aria-label="Přepnout na tabulky SG-1"
         >
@@ -41,10 +43,12 @@
             <circle cx="12" cy="4.6" r="3.4" />
             <circle cx="12" cy="4.6" r="1.5" />
           </svg>
-        </button>
-        <button
+        </a>
+        <a
           class="icon-btn"
           id="gameArch"
+          data-game="arch"
+          href="?hra=arch"
           title="Přepnout na staré tabulky (archiv)"
           aria-label="Přepnout na staré tabulky"
         >
@@ -60,10 +64,12 @@
             <path d="M8.2 3.2c0 4 3.8 5.6 3.8 8.8 0-3.2 3.8-4.8 3.8-8.8" />
             <path d="M8.2 20.8c0-4 3.8-5.6 3.8-8.8 0 3.2 3.8 4.8 3.8 8.8" />
           </svg>
-        </button>
-        <button
+        </a>
+        <a
           class="icon-btn"
           id="gameWeb"
+          data-game="web"
+          href="?hra=web"
           title="Přepnout na tabulky SG-webu"
           aria-label="Přepnout na tabulky SG-webu"
         >
@@ -81,10 +87,12 @@
               d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21M5.6 5.6l2.4 2.4M16 16l2.4 2.4M18.4 5.6L16 8M8 16l-2.4 2.4"
             />
           </svg>
-        </button>
-        <button
+        </a>
+        <a
           class="icon-btn"
           id="gameSga"
+          data-game="sga"
+          href="?hra=sga"
           title="Přepnout na tabulky SGA"
           aria-label="Přepnout na tabulky SGA"
         >
@@ -101,12 +109,12 @@
             <path d="M6.4 16c4.6-.9 7.8-3.7 9.4-7.4" />
             <path d="M8.3 12.6c2.6.1 5-1.2 6.6-3.6" />
           </svg>
-        </button>
+        </a>
       </div>
       <nav class="tabs" role="tablist">
-        <button class="tab active" data-view="search" role="tab">Hledat</button>
-        <button class="tab" data-view="ages" role="tab">Věky</button>
-        <button class="tab" data-view="hall" role="tab">Síň slávy</button>
+        <a class="tab active" data-view="search" role="tab" href="?">Hledat</a>
+        <a class="tab" data-view="ages" role="tab" href="?tab=veky">Věky</a>
+        <a class="tab" data-view="hall" role="tab" href="?tab=sin-slavy">Síň slávy</a>
       </nav>
       <button class="icon-btn" id="helpBtn" aria-label="Info" title="Info">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
@@ -242,9 +250,9 @@
           <p id="hallNote">Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.</p>
         </div>
         <div class="hof-switch" role="group" aria-label="Sekce síně slávy">
-          <button type="button" data-hall="hraci" aria-pressed="true">Hráči</button>
-          <button type="button" data-hall="rasy" aria-pressed="false">Rasy</button>
-          <button type="button" data-hall="aliance" aria-pressed="false">Aliance</button>
+          <a data-hall="hraci" aria-pressed="true" href="?tab=sin-slavy">Hráči</a>
+          <a data-hall="rasy" aria-pressed="false" href="?tab=sin-slavy&amp;sekce=rasy">Rasy</a>
+          <a data-hall="aliance" aria-pressed="false" href="?tab=sin-slavy&amp;sekce=aliance">Aliance</a>
         </div>
         <div id="hallBody"></div>
       </section>
@@ -305,13 +313,13 @@
 
         <div class="info-version">
           <span class="info-version-lbl">Verze</span>
-          <span class="stamp" id="stamp">v1.23 · build 2026-12-26</span>
+          <span class="stamp" id="stamp">v1.25 · build 2026-12-26</span>
         </div>
         
       </div>
     </div>
 
 
-    <script src="js/app.js?v=17" defer></script>
+    <script src="js/app.js?v=19" defer></script>
   </body>
 </html>
