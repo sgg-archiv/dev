@@ -2280,6 +2280,9 @@
   function ageLink(vek) {
     return '<a href="#" data-age="' + vek + '">' + esc(ageLabel(vek)) + ". věk</a>";
   }
+  function recordNote(r) {
+    return ageLink(r.vek) + (r.rasa ? " · " + esc(r.rasa) : "");
+  }
   function agesNote(veky) {
     return (veky.length === 1 ? "věk " : "věky ") + veky.map(ageLabel).join(", ");
   }
@@ -2330,12 +2333,12 @@
           if (!r[k]) return;
           sum[k] += r[k];
           if (r[k] === best[k].get(r.vek)) first[k].push(r.vek);
+          add("all_" + k, p.nick, r[k], recordNote(r));
           if (!max[k] || r[k] > max[k][k]) max[k] = r;
         });
       });
       Object.keys(max).forEach(function (k) {
-        var r = max[k];
-        add("max_" + k, p.nick, r[k], ageLink(r.vek) + (r.rasa ? " · " + esc(r.rasa) : ""));
+        add("max_" + k, p.nick, max[k][k], recordNote(max[k]));
       });
       KEYS.forEach(function (k) {
         var t = agesNote(first[k]);
@@ -2491,7 +2494,7 @@
       : "Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.";
     if (races) {
       body.innerHTML =
-        section("Rekordy rasy za jeden věk", [
+        section("Rekordy", [
           hallCard("Nejvíc planet", h.max_planety, "", true),
           hallCard("Největší populace", h.max_populace, "", true),
           hallCard("Nejvyšší průměr planet na hráče", h.max_prumer, "", true),
@@ -2503,7 +2506,11 @@
       return;
     }
     body.innerHTML =
-      section("Rekordy jednoho věku", [
+      section("Rekordy", [
+        hallCard("Nejvíc planet", h.all_planety),
+        hallCard("Největší populace", h.all_populace),
+      ]) +
+      section("Unikátní rekordy · každý hráč jen jednou", [
         hallCard("Nejvíc planet", h.max_planety),
         hallCard("Největší populace", h.max_populace),
       ]) +
@@ -2558,7 +2565,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.20 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.21 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
