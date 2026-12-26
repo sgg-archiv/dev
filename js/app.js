@@ -2288,7 +2288,8 @@
   function agesNote(veky) {
     return (veky.length === 1 ? "věk " : "věky ") + veky.map(ageLabel).join(", ");
   }
-  // seřadí, přidá pořadí (stejná hodnota = stejné pořadí) a ořízne na HALL_LIMIT
+  // seřadí, přidá pořadí (stejná hodnota = stejné pořadí) a nechá prvních HALL_LIMIT míst
+  // (při shodě na posledním z nich vypíše všechny, takže řádků může být víc)
   function hallTop(items) {
     var arr = items
       .filter(function (x) {
@@ -2300,12 +2301,9 @@
     arr.forEach(function (x, i) {
       x.rank = i && arr[i - 1].val === x.val ? arr[i - 1].rank : i + 1;
     });
-    var top = arr.slice(0, HALL_LIMIT);
-    var last = top[top.length - 1];
-    top.more = arr.filter(function (x, i) {
-      return i >= HALL_LIMIT && x.val === last.val;
-    }).length;
-    return top;
+    return arr.filter(function (x) {
+      return x.rank <= HALL_LIMIT;
+    });
   }
   function computeHall() {
     var KEYS = ["planety", "populace"];
@@ -2408,13 +2406,6 @@
           );
         })
         .join("") +
-      (top.more
-        ? '<p class="hof-more">+ ' +
-          top.more +
-          " " +
-          plural(top.more, "další hráč", "další hráči", "dalších hráčů") +
-          " se stejným výsledkem</p>"
-        : "") +
       "</div>"
     );
   }
