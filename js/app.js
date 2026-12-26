@@ -69,8 +69,8 @@
     vyhnanec: { label: "Vyhnanec", cls: "r-vyhnanec" },
   };
   var STATUS_IMG = {
-    gold: "assets/status-gold.png",
-    platinum: "assets/status-platinum.png",
+    gold: "img/status-gold.png",
+    platinum: "img/status-platinum.png",
   };
   var STATUSES = {
     platinum: { label: "Platinum", cls: "r-platinum" },
@@ -2964,7 +2964,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.47 · build 2026-12-27";
+    if (stamp) stamp.textContent = "v1.48 · build 2026-12-27";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
