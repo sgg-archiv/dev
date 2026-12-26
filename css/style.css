@@ -1458,6 +1458,14 @@ select:focus {
 .hof-nick:hover {
   color: var(--accent);
 }
+/* aliance nemá jméno, v řádku je rovnou výčet ras, takže se smí zalomit */
+.hof-nick.ali,
+.hof-nick.ali:hover {
+  color: var(--txt);
+  white-space: normal;
+  line-height: 1.3;
+  cursor: default;
+}
 .hof-who small {
   font-size: 11px;
   color: var(--muted);

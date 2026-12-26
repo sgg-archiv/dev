@@ -42,6 +42,18 @@
     return (PROFILY.profily && PROFILY.profily[nick]) || null;
   }
 
+  /* ---------- aliance z tabulek hry (data/aliance.json) ---------- */
+  // aliance není jméno, ale skupina dvou až pěti ras, které spolu v daném věku hrály
+  var ALIANCE = { records: [] };
+  function alianceOfAge(vek) {
+    return (ALIANCE.records || []).filter(function (r) {
+      return r.vek === vek;
+    });
+  }
+  function alianceName(rasy) {
+    return (rasy || []).join(", ");
+  }
+
   /* ---------- role meta ---------- */
   var ROLES = {
     vudce: { label: "Vůdce", cls: "r-vudce" },
@@ -1040,6 +1052,7 @@
     } else if (nav.tab === "hall") {
       params.push("tab=sin-slavy");
       if (nav.sekce === "rasy") params.push("sekce=rasy");
+      else if (nav.sekce === "aliance") params.push("sekce=aliance");
     } else {
       var q = input.value.trim();
       if (q && results.children.length) params.push("q=" + encodeURIComponent(q).replace(/%2C/gi, ","));
@@ -1100,7 +1113,8 @@
       nav.rasa = rasa;
       nav.vek = vek;
     } else if (tab === "sin-slavy") {
-      nav.sekce = p.get("sekce") === "rasy" ? "rasy" : "hraci";
+      var sekce = p.get("sekce");
+      nav.sekce = sekce === "rasy" || sekce === "aliance" ? sekce : "hraci";
       hallFor = null;
       showTab("hall");
     } else {
@@ -1518,6 +1532,7 @@
       ageDates.style.display = "none";
     }
     var recs = ageRecords(vek);
+    var aliRows = alianceOfAge(vek);
     if (!recs.length) {
       ageBody.innerHTML =
         '<div class="notice"><h3>Věk ' +
@@ -1542,7 +1557,8 @@
       tile(fmt(totP), "planet celkem") +
       tile(fmt(totPop), "populace celkem") +
       tile(cntP ? Math.round(totP / cntP) : "—", "Ø planet na hráče") +
-      tile(Object.keys(raceSet).length || "—", "ras");
+      tile(Object.keys(raceSet).length || "—", "ras") +
+      (aliRows.length ? tile(aliRows.length, "aliancí") : "");
 
     // --- vedení ras
     var gov = {};
@@ -1617,6 +1633,37 @@
         '<th style="text-align:right">Hráčů</th><th style="text-align:right">Planety</th>' +
         '<th style="text-align:right">Populace</th><th style="text-align:right">Ø planet</th></tr></thead><tbody>' +
         raceRows +
+        "</tbody></table></div>"
+      : "";
+
+    // --- aliance (jen za věky a hru, kde je tabulka zveřejnila)
+    var aliHtml = aliRows.length
+      ? '<div class="section-title">Aliance</div><div class="tablewrap" style="max-height:none"><table><thead><tr>' +
+        "<th>#</th><th>Aliance (rasy)</th>" +
+        "<th style='text-align:right'>Hráči</th><th style='text-align:right'>Planety</th>" +
+        "<th style='text-align:right'>Populace</th><th style='text-align:right'>Obsazení</th>" +
+        "<th style='text-align:right'>Rozloha</th></tr></thead><tbody>" +
+        aliRows
+          .map(function (r, i) {
+            return (
+              "<tr><td class='num'>" +
+              (i + 1) +
+              "</td><td>" +
+              esc(alianceName(r.rasy)) +
+              "</td><td class='num'>" +
+              fmt(r.hraci) +
+              "</td><td class='num'>" +
+              fmt(r.planety) +
+              "</td><td class='num'>" +
+              fmt(r.populace) +
+              "</td><td class='num'>" +
+              (r.obsazeni != null ? r.obsazeni.toLocaleString("cs-CZ") + " %" : "—") +
+              "</td><td class='num'>" +
+              fmt(r.rozloha) +
+              "</td></tr>"
+            );
+          })
+          .join("") +
         "</tbody></table></div>"
       : "";
 
@@ -1754,6 +1801,7 @@
         ? '<div class="section-title">Hráči podle ras</div><div class="gov-grid">' + raceCards + "</div>"
         : "") +
       (raceHtml ? '<div class="section-title">Seřazení ras</div>' + raceHtml : "") +
+      aliHtml +
       '<div class="section-title">Hráči</div>' +
       '<div class="toolbar" style="margin-bottom:12px">' +
       '<input id="ageFilter" type="text" placeholder="filtr nicku…" style="flex:1; min-width:180px; padding:11px 14px; border-radius:13px; border:1px solid var(--line); background:var(--panel); color:var(--txt); font-size:14px">' +
@@ -2431,7 +2479,77 @@
     });
     return out;
   }
-  function hallCard(title, items, unit, races) {
+  // aliance: tabulka hry je vede jako skupinu dvou až pěti ras v jednom věku
+  function computeAlianceHall() {
+    var KEYS = ["planety", "populace", "hraci"];
+    var byAge = new Map(); // vek -> řádky tabulky
+    (ALIANCE.records || []).forEach(function (r) {
+      if (!byAge.has(r.vek)) byAge.set(r.vek, []);
+      byAge.get(r.vek).push(r);
+    });
+    var out = {
+      max_planety: [],
+      max_populace: [],
+      max_hraci: [],
+      max_prumer: [],
+      first_planety: [],
+      first_populace: [],
+    };
+    var groups = new Map(); // seřazené rasy -> souhrn za celou historii
+    Array.from(byAge.keys())
+      .sort(function (a, b) {
+        return a - b;
+      })
+      .forEach(function (vek) {
+        var rows = byAge.get(vek);
+        var top = { planety: 0, populace: 0 };
+        rows.forEach(function (r) {
+          top.planety = Math.max(top.planety, r.planety || 0);
+          top.populace = Math.max(top.populace, r.populace || 0);
+        });
+        rows.forEach(function (r) {
+          var key = r.rasy.slice().sort().join("|");
+          var g = groups.get(key);
+          if (!g)
+            groups.set(
+              key,
+              (g = {
+                name: alianceName(r.rasy),
+                first_planety: 0,
+                first_populace: 0,
+                ages_planety: [],
+                ages_populace: [],
+              }),
+            );
+          var note = ageLink(vek) + " · " + r.hraci + " " + plural(r.hraci, "hráč", "hráči", "hráčů");
+          KEYS.forEach(function (k) {
+            // u počtu hráčů je hodnota v řádku sama, v poznámce by se jen opakovala
+            out["max_" + k].push({ nick: g.name, val: r[k], note: k === "hraci" ? ageLink(vek) : note });
+          });
+          out.max_prumer.push({
+            nick: g.name,
+            val: r.hraci ? Math.round(r.planety / r.hraci) : 0,
+            note: note,
+          });
+          if (r.planety && r.planety === top.planety) {
+            g.first_planety++;
+            g.ages_planety.push(vek);
+          }
+          if (r.populace && r.populace === top.populace) {
+            g.first_populace++;
+            g.ages_populace.push(vek);
+          }
+        });
+      });
+    groups.forEach(function (g) {
+      var tp = agesNote(g.ages_planety);
+      out.first_planety.push({ nick: g.name, val: g.first_planety, note: esc(tp), plain: tp });
+      var tpop = agesNote(g.ages_populace);
+      out.first_populace.push({ nick: g.name, val: g.first_populace, note: esc(tpop), plain: tpop });
+    });
+    return out;
+  }
+  function hallCard(title, items, unit, races, ali) {
     var top = hallTop(items || []);
     if (!top.length) return "";
     var solo = !top[1] || top[1].rank > 1; // jediný vítěz dostane větší řádek
@@ -2449,14 +2567,18 @@
             '">' +
             x.rank +
             ".</span>" +
-            (races ? "" : avatarHtml(x.nick, "r-none")) +
-            '<div class="hof-who"><a href="#" class="hof-nick" ' +
-            (races ? "data-race" : "data-nick") +
-            '="' +
-            esc(x.nick) +
-            '">' +
-            esc(x.nick) +
-            '</a><small title="' +
+            (races || ali ? "" : avatarHtml(x.nick, "r-none")) +
+            '<div class="hof-who">' +
+            (ali
+              ? '<span class="hof-nick ali">' + esc(x.nick) + "</span>"
+              : '<a href="#" class="hof-nick" ' +
+                (races ? "data-race" : "data-nick") +
+                '="' +
+                esc(x.nick) +
+                '">' +
+                esc(x.nick) +
+                "</a>") +
+            '<small title="' +
             esc(x.plain) +
             '">' +
             x.note +
@@ -2484,14 +2606,36 @@
         ? '<div class="section-title">' + title + '</div><div class="gov-grid hof-grid">' + cards + "</div>"
         : "";
     }
+    // aliance jsou jen za SG-1; u ostatních her tlačítko zmizí
+    var hasAli = current === "sg1" && (ALIANCE.records || []).length > 0;
+    var aliBtn = document.querySelector('[data-hall="aliance"]');
+    if (aliBtn) aliBtn.hidden = !hasAli;
+    if (nav.sekce === "aliance" && !hasAli) nav.sekce = "hraci";
     var races = nav.sekce === "rasy";
-    var h = races ? computeRaceHall() : computeHall();
+    var ali = nav.sekce === "aliance";
+    var h = ali ? computeAlianceHall() : races ? computeRaceHall() : computeHall();
     Array.prototype.forEach.call(document.querySelectorAll("[data-hall]"), function (b) {
-      b.setAttribute("aria-pressed", String((b.getAttribute("data-hall") === "rasy") === races));
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-hall") === nav.sekce));
     });
-    document.getElementById("hallNote").textContent = races
-      ? "Součet za všechny hráče rasy v jednom věku. Silná rasa může být v rekordech víckrát, pokaždé s jiným věkem. Vyvrhelové se nepočítají."
-      : "Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.";
+    document.getElementById("hallNote").textContent = ali
+      ? "Aliance jsou dvě až pět ras, které spolu v daném věku hrály. Tabulka uvádí jen součet za alianci, ne jednotlivé hráče. Data jsou za věky 21–112, kde je hra zveřejnila."
+      : races
+        ? "Součet za všechny hráče rasy v jednom věku. Silná rasa může být v rekordech víckrát, pokaždé s jiným věkem. Vyvrhelové se nepočítají."
+        : "Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.";
+    if (ali) {
+      body.innerHTML =
+        section("Rekordy", [
+          hallCard("Nejvíc planet", h.max_planety, "", false, true),
+          hallCard("Největší populace", h.max_populace, "", false, true),
+          hallCard("Nejvíc hráčů", h.max_hraci, "", false, true),
+          hallCard("Nejvyšší průměr planet na hráče", h.max_prumer, "", false, true),
+        ]) +
+        section("Aliance nejvíckrát první", [
+          hallCard("1. místo v planetách", h.first_planety, "×", false, true),
+          hallCard("1. místo v populaci", h.first_populace, "×", false, true),
+        ]);
+      return;
+    }
     if (races) {
       body.innerHTML =
         section("Rekordy", [
@@ -2565,7 +2709,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.21 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.22 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
@@ -2669,6 +2813,7 @@
   // prostý JSON; GitHub Pages ho sám servíruje s gzip/brotli
   var DATA_URL = "data/archiv.json";
   var PROFILY_URL = "data/profily.json";
+  var ALIANCE_URL = "data/aliance.json";
 
   function loadJson(url) {
     return fetch(url).then(function (r) {
@@ -2708,6 +2853,10 @@
       return null;
     }),
     loadJson(DATA_URL),
+    loadJson(ALIANCE_URL).catch(function (err) {
+      console.warn("Načtení " + ALIANCE_URL + " selhalo:", err);
+      return null;
+    }),
   ])
     .then(function (res) {
       var prof = res[0];
@@ -2715,6 +2864,11 @@
         PROFILY = prof;
         if (prof.meta && prof.meta.vychozi) DEFAULT_AV = prof.meta.vychozi;
         window.SGG.profily = PROFILY;
+      }
+      // aliance jsou jen za SG-1 a jen za věky, kde je hra zveřejnila
+      if (res[2] && res[2].records) {
+        ALIANCE = res[2];
+        window.SGG.aliance = ALIANCE;
       }
       return res[1];
     })

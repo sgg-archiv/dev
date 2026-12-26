@@ -39,15 +39,17 @@ Data pocházejí ze závěrečných tabulek hry:
 
 ## Síň slávy
 
-Záložka „Síň slávy“ (`?tab=sin-slavy`) se počítá v prohlížeči z `data/archiv.json`, zvlášť pro každou hru. Žádný další datový soubor nepotřebuje.
+Záložka „Síň slávy“ (`?tab=sin-slavy`) se počítá v prohlížeči z `data/archiv.json`, zvlášť pro každou hru. Aliance (`&sekce=aliance`) navíc čte `data/aliance.json` a jsou jen za SG-1.
 
-Má dvě sekce: **Hráči** a **Rasy** (`&sekce=rasy`).
+Má tři sekce: **Hráči**, **Rasy** (`&sekce=rasy`) a **Aliance** (`&sekce=aliance`).
 
 - Rekordy a první místa hráčů nepočítají adminy a NPC (Tartarus, Ashrak).
 - V Rekordech se hráč může objevit víckrát, pokaždé s jiným věkem. V Unikátních rekordech je každý jen jednou, se svým nejlepším výsledkem.
 - Stejná hodnota znamená stejné pořadí; při shodě na prvním místě ve věku se první místo počítá všem.
 - Sekce Rasy sčítá všechny hráče rasy v jednom věku. V rekordech je každý věk rasy samostatný výsledek, takže se rasa může objevit víckrát; vyvrhelové se nepočítají a průměr na hráče se bere až od 5 hráčů.
 - Topky mají deset míst; při shodě na posledním z nich se vypíšou všichni.
+- Sekce Aliance je obdoba Ras: rekordy za alianci v jednom věku (planety, populace, hráči, průměr planet na hráče) a počet prvních míst. Alianci nejde pojmenovat – v řádku je rovnou výčet ras, ze kterých byla složená.
+- Aliance se ukazují i v záložce Věky: u věku, za který je tabulka zveřejněná, přibude tabulka aliancí (rasy, hráči, planety, populace, obsazení, rozloha) a dlaždice s jejich počtem.
 
 ## Profily hráčů
 
@@ -72,3 +74,30 @@ Druhý datový soubor je `data/profily.json` — profily stažené z herních st
 - 956 profilů, z toho 499 s vlastním avatarem, 369 s textem, 70 s medailemi.
 - Hráči bez vlastního avatara (a všichni hráči mimo tento archiv) dostanou výchozí obrázek hry `img/avatary/0.jpg`, tedy `https://www.stargate-game.cz/obrazky/0.jpg`.
 - Obrázky jsou v repu zkopírované, web proto funguje i bez připojení k hernímu serveru.
+
+## Aliance
+
+`data/aliance.json` jsou tabulky **Seřazení aliancí – Planety** ze závěrečných tabulek hry za věky 21–112 (staženo 26. 12. 2026). Starší věky tabulku aliancí nemají; v některých věkách hra uvádí „Žádná aliance.“.
+
+Aliance není jméno, ale skupina dvou až pěti celých ras, které spolu v daném věku hrály – hráči se v tabulkách podle aliancí nevedou, takže „kdo s kým“ lze určit jen na úrovni ras. Jeden řádek je jedna aliance v jednom věku:
+
+```json
+{
+  "vek": 112,
+  "poradi": 1,
+  "rasy": ["Ascheni", "Goauldi"],
+  "hraci": 32,
+  "cp": 25,
+  "pp": 6,
+  "planety": 14999,
+  "populace": 25480869,
+  "obsazeni": 27.14,
+  "rozloha": 1549876423
+}
+```
+
+- 422 řádků, 78 věků s aliancí (14 věků hlásí „Žádná aliance.“).
+- `rasy` jsou tak, jak je uvádí tabulka (v množném čísle); pořadí ras se mezi věky nemění, ale není abecední.
+- `obsazeni` je procento obsazené rozlohy (v datech `27.14`, na webu „27,14 %“).
+- `pp` chybí u věků 21–26 (tabulka ten sloupec nemá), proto je `null`; `cp` a `pp` jsou počty planet v centrech (CP) a populárních planetách (PP).
+- Věky 22–112 mají stránku `/tabulky/<vek>-vek/serazeni-alianci-podle-planet`, věk 21 starý tvar `/tabulky/age021/alliances.htm`. Chybějící věky (31, 38, 43, 45, 47, 48, 70, 72, 77, 80, 83, 84 a 86–112) se stáhly živě, ostatní ze web.archive.org.
