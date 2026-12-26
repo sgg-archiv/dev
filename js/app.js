@@ -2503,9 +2503,14 @@
           .join(", ");
         add("role_" + f, p.nick, roles[f].length, esc(t), t);
       });
-      var a = ageLabel(p.recs[0].vek),
-        b = ageLabel(p.last.vek);
-      add("ages", p.nick, p.recs.length, a === b ? "věk " + esc(a) : "věky " + esc(a) + "–" + esc(b));
+      // do "Nejvíc věků ve hře" se nepočítají věky, kdy byl hráč admin nebo vyvrhel
+      var veky = p.recs.filter(function (r) {
+        return competes(r) && !(r.rasa && norm(r.rasa) === "vyvrhelove");
+      });
+      if (!veky.length) return;
+      var a = ageLabel(veky[0].vek),
+        b = ageLabel(veky[veky.length - 1].vek);
+      add("ages", p.nick, veky.length, a === b ? "věk " + esc(a) : "věky " + esc(a) + "–" + esc(b));
     });
     return out;
   }
@@ -2810,7 +2815,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.25 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.26 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
