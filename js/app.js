@@ -2112,11 +2112,40 @@
         .join("");
     raceSelect.value = aktivni || "";
   }
+  // chipy s rasami vedle selectu (stejné tlačítka jako věky v záložce Věky)
+  var raceChipsBox = document.getElementById("raceChips");
+  function renderRaceChips(aktivni) {
+    if (!raceChipsBox) return;
+    var names = {};
+    DATA.records.forEach(function (r) {
+      if (r.rasa && !isAdminRasa(r.rasa)) names[r.rasa] = 1;
+    });
+    raceChipsBox.innerHTML = Object.keys(names)
+      .sort(function (a, b) {
+        return a.localeCompare(b, "cs");
+      })
+      .map(function (n) {
+        var on = n === aktivni ? ' style="border-color:currentColor;background:var(--hover)"' : "";
+        return (
+          '<a class="chip" href="' +
+          esc(hrefRace(n)) +
+          '" data-race="' +
+          esc(n) +
+          '"' +
+          on +
+          ">" +
+          esc(n) +
+          "</a>"
+        );
+      })
+      .join("");
+  }
   function renderRaces() {
-    // bez vybrané rasy je v záložce jen selection box
+    // bez vybrané rasy je v záložce jen selection box a chipy ras
     if (racesHero) racesHero.hidden = false;
     if (racesBody) racesBody.innerHTML = "";
     renderRaceSelect("");
+    renderRaceChips("");
     if (!DATA.records.length && racesBody) racesBody.innerHTML = emptyState();
   }
   if (raceSelect)
@@ -2139,6 +2168,7 @@
     showTab("races");
     if (racesHero) racesHero.hidden = true;
     if (raceSelect) raceSelect.value = rasa;
+    renderRaceChips(rasa);
     var recs = DATA.records.filter(function (r) {
       return r.vek === vek && r.rasa === rasa;
     });
@@ -2291,6 +2321,7 @@
     showTab("races");
     if (racesHero) racesHero.hidden = true;
     if (raceSelect) raceSelect.value = rasa;
+    renderRaceChips(rasa);
     var byAge = {};
     DATA.records.forEach(function (r) {
       if (r.rasa !== rasa) return;
@@ -2933,7 +2964,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.42 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.43 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
