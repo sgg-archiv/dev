@@ -28,7 +28,7 @@
   function loadingNotice() {
     return (
       '<div class="notice notice-loading"><h3>Načítání…</h3>' +
-      "<p>Stahuji archiv, chvilku strpení.</p>" +
+      "<p>Stahuji archiv, dejte si kávičku, za chvíli jsem hotová.</p>" +
       '<div class="loadbar"><i></i></div></div>'
     );
   }
@@ -2903,7 +2903,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.35 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.36 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
