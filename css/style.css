@@ -1458,11 +1458,6 @@ select:focus {
 .hof-row.lead .hof-val {
   font-size: 16px;
 }
-.hof-more {
-  margin: 8px 0 0;
-  font-size: 11px;
-  color: var(--muted);
-}
 
 /* ============ LEGEND ============ */
 .legend-grid {

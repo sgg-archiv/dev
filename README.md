@@ -45,6 +45,7 @@ Záložka „Síň slávy“ (`?tab=sin-slavy`) se počítá v prohlížeči z `
 - Rekordy a první místa nepočítají adminy a NPC (Tartarus, Ashrak).
 - V rekordech jednoho věku je každý hráč jen jednou, se svým nejlepším výsledkem.
 - Stejná hodnota znamená stejné pořadí; při shodě na prvním místě ve věku se první místo počítá všem.
+- Topky mají deset míst; při shodě na posledním z nich se vypíšou všichni.
 
 ## Profily hráčů
 
