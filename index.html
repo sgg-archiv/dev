@@ -8,7 +8,7 @@
       name="description"
       content="Prohledávej hráče Stargate Game napříč věky — nick, rasa, vláda, planety, populace a statusy."
     />
-    <link rel="stylesheet" href="css/style.css?v=9" />
+    <link rel="stylesheet" href="css/style.css?v=10" />
     <!-- data se začnou stahovat dřív než app.js, ať start nečeká na dva dotazy za sebou -->
     <link rel="preload" href="data/archiv.json" as="fetch" type="application/json" crossorigin="anonymous" />
     <link rel="preload" href="data/profily.json" as="fetch" type="application/json" crossorigin="anonymous" />
@@ -238,7 +238,11 @@
       <section class="view" id="view-hall" hidden>
         <div class="hero" style="text-align: left; max-width: none">
           <h1 style="font-size: clamp(26px, 3.6vw, 38px)">Síň slávy</h1>
-          <p>Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.</p>
+          <p id="hallNote">Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.</p>
+        </div>
+        <div class="hof-switch" role="group" aria-label="Sekce síně slávy">
+          <button type="button" data-hall="hraci" aria-pressed="true">Hráči</button>
+          <button type="button" data-hall="rasy" aria-pressed="false">Rasy</button>
         </div>
         <div id="hallBody"></div>
       </section>
@@ -299,13 +303,13 @@
 
         <div class="info-version">
           <span class="info-version-lbl">Verze</span>
-          <span class="stamp" id="stamp">v1.18 · build 2026-12-26</span>
+          <span class="stamp" id="stamp">v1.20 · build 2026-12-26</span>
         </div>
         
       </div>
     </div>
 
 
-    <script src="js/app.js?v=12" defer></script>
+    <script src="js/app.js?v=14" defer></script>
   </body>
 </html>
