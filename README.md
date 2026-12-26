@@ -22,7 +22,6 @@ Dohromady 107 255 záznamů. Jeden záznam vypadá takto:
   "rasa": null,
   "planety": null,
   "populace": null,
-  "sila": null,
   "funkce": "admin",
   "status": ["admin", "gold"]
 }

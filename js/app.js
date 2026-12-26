@@ -256,7 +256,6 @@
         }
         if (cur.planety == null && r.planety != null) cur.planety = r.planety;
         if (cur.populace == null && r.populace != null) cur.populace = r.populace;
-        if (cur.sila == null && r.sila != null) cur.sila = r.sila;
         if (!cur.rasa && r.rasa) cur.rasa = r.rasa;
         if (!cur.funkce && r.funkce) cur.funkce = r.funkce;
         if (!cur.aliance && r.aliance) cur.aliance = r.aliance;
@@ -598,9 +597,6 @@
       lastVek = recs[recs.length - 1].vek;
     var hasAli = recs.some(function (r) {
       return r.aliance;
-    });
-    var hasSila = recs.some(function (r) {
-      return r.sila != null;
     });
 
     var badges = "";
@@ -1494,7 +1490,7 @@
         out.set(r.nick, r);
         return;
       }
-      ["planety", "populace", "sila", "rasa", "funkce", "aliance"].forEach(function (f) {
+      ["planety", "populace", "rasa", "funkce", "aliance"].forEach(function (f) {
         if ((cur[f] == null || cur[f] === "") && r[f] != null && r[f] !== "") cur[f] = r[f];
       });
       cur.status = Array.from(new Set((cur.status || []).concat(r.status || [])));
@@ -1762,7 +1758,6 @@
       '<select id="ageSort">' +
       '<option value="planety">podle planet</option>' +
       '<option value="populace">podle populace</option>' +
-      '<option value="sila">podle síly</option>' +
       '<option value="nick">podle abecedy</option>' +
       "</select>" +
       '<span class="kbd" id="ageCount"></span>' +
@@ -1829,8 +1824,7 @@
     if (cnt) cnt.textContent = recs.length + " hráčů";
     box.innerHTML =
       "<table><thead><tr><th>#</th><th>Hráč</th><th>Rasa</th><th>Funkce</th>" +
-      "<th style='text-align:right'>Planety</th><th style='text-align:right'>Populace</th>" +
-      "<th style='text-align:right'>Síla</th></tr></thead><tbody>" +
+      "<th style='text-align:right'>Planety</th><th style='text-align:right'>Populace</th></tr></thead><tbody>" +
       recs
         .map(function (r, i) {
           var f = roleOf(r);
@@ -1887,8 +1881,6 @@
             fmt(r.planety) +
             "</td><td class='num'>" +
             fmt(r.populace) +
-            "</td><td class='num'>" +
-            fmt(r.sila) +
             "</td></tr>"
           );
         })
@@ -2335,10 +2327,6 @@
           if (!r[k]) return;
           sum[k] += r[k];
           if (r[k] === best[k].get(r.vek)) first[k].push(r.vek);
-        });
-        ["planety", "populace", "sila"].forEach(function (k) {
-          // 2147483647 je přetečená hodnota ve starých tabulkách, ne skutečná síla
-          if (r[k] == null || r[k] === 2147483647) return;
           if (!max[k] || r[k] > max[k][k]) max[k] = r;
         });
       });
@@ -2428,7 +2416,6 @@
       section("Rekordy jednoho věku", [
         hallCard("Nejvíc planet", h.max_planety),
         hallCard("Největší populace", h.max_populace),
-        hallCard("Největší síla", h.max_sila),
       ]) +
       section("Nejvíckrát první", [
         hallCard("1. místo v planetách", h.first_planety, "×"),
@@ -2473,7 +2460,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.17 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.18 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
