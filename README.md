@@ -44,7 +44,7 @@ Záložka „Síň slávy“ (`?tab=sin-slavy`) se počítá v prohlížeči z `
 Má dvě sekce: **Hráči** a **Rasy** (`&sekce=rasy`).
 
 - Rekordy a první místa hráčů nepočítají adminy a NPC (Tartarus, Ashrak).
-- V rekordech jednoho věku je každý hráč jen jednou, se svým nejlepším výsledkem.
+- V Rekordech se hráč může objevit víckrát, pokaždé s jiným věkem. V Unikátních rekordech je každý jen jednou, se svým nejlepším výsledkem.
 - Stejná hodnota znamená stejné pořadí; při shodě na prvním místě ve věku se první místo počítá všem.
 - Sekce Rasy sčítá všechny hráče rasy v jednom věku. V rekordech je každý věk rasy samostatný výsledek, takže se rasa může objevit víckrát; vyvrhelové se nepočítají a průměr na hráče se bere až od 5 hráčů.
 - Topky mají deset míst; při shodě na posledním z nich se vypíšou všichni.
