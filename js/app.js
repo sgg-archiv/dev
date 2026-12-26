@@ -2964,7 +2964,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.48 · build 2026-12-27";
+    if (stamp) stamp.textContent = "v1.50 · build 2026-12-27";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
