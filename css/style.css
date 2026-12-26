@@ -1388,6 +1388,36 @@ select:focus {
 }
 
 /* ============ SÍŇ SLÁVY ============ */
+.hof-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.hof-switch button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 9px 22px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: var(--muted);
+  transition: 0.2s;
+}
+.hof-switch button:hover {
+  color: var(--txt);
+}
+.hof-switch button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* dvě karty se roztáhnou na celou šířku, místo aby vedle nich zbyla díra */
+.hof-grid {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
 .hof-row {
   display: flex;
   align-items: center;

@@ -1027,7 +1027,7 @@
   /* ---------- odkaz na hledani (URL) ---------- */
   var urlMute = false; // pri obnove z historie se nezapisuje novy stav
   var urlDepth = 0; // kolik hledani je v historii
-  var nav = { tab: "search", mode: "age", vek: null, rasa: "" }; // co je zrovna na obrazovce
+  var nav = { tab: "search", mode: "age", vek: null, rasa: "", sekce: "hraci" }; // co je zrovna na obrazovce
 
   function syncUrl(push) {
     if (urlMute) return;
@@ -1039,6 +1039,7 @@
       if (nav.mode !== "race" && nav.vek != null) params.push("vek=" + nav.vek);
     } else if (nav.tab === "hall") {
       params.push("tab=sin-slavy");
+      if (nav.sekce === "rasy") params.push("sekce=rasy");
     } else {
       var q = input.value.trim();
       if (q && results.children.length) params.push("q=" + encodeURIComponent(q).replace(/%2C/gi, ","));
@@ -1099,6 +1100,8 @@
       nav.rasa = rasa;
       nav.vek = vek;
     } else if (tab === "sin-slavy") {
+      nav.sekce = p.get("sekce") === "rasy" ? "rasy" : "hraci";
+      hallFor = null;
       showTab("hall");
     } else {
       showTab("search");
@@ -2360,7 +2363,72 @@
     });
     return out;
   }
-  function hallCard(title, items, unit) {
+  // souhrn za celou rasu v jednom věku; vyvrhelové ani admini rasa nejsou
+  var HALL_MIN_AVG = 5; // průměr na hráče má smysl až od pár hráčů
+  function computeRaceHall() {
+    var KEYS = ["planety", "populace"];
+    var sums = new Map(); // vek -> rasa -> součty
+    players.forEach(function (p) {
+      p.recs.forEach(function (r) {
+        if (!r.rasa || /^(admin|vyvrhelove)$/.test(norm(r.rasa))) return;
+        if (!sums.has(r.vek)) sums.set(r.vek, new Map());
+        var races = sums.get(r.vek);
+        var x = races.get(r.rasa);
+        if (!x) races.set(r.rasa, (x = { n: 0, np: 0, planety: 0, populace: 0 }));
+        x.n++;
+        if (r.planety != null) x.np++;
+        KEYS.forEach(function (k) {
+          x[k] += r[k] || 0;
+        });
+      });
+    });
+
+    // rekordy: každý věk každé rasy je samostatný výsledek, rasa se tak může objevit víckrát
+    var out = { max_planety: [], max_populace: [], max_prumer: [], first_planety: [], first_populace: [] };
+    var firsts = {};
+    Array.from(sums.keys())
+      .sort(function (a, b) {
+        return a - b;
+      })
+      .forEach(function (vek) {
+        var top = { planety: 0, populace: 0 };
+        sums.get(vek).forEach(function (x) {
+          x.prumer = x.np >= HALL_MIN_AVG ? Math.round(x.planety / x.np) : 0;
+          KEYS.forEach(function (k) {
+            top[k] = Math.max(top[k], x[k]);
+          });
+        });
+        sums.get(vek).forEach(function (x, rasa) {
+          var note =
+            '<a href="#" data-race-vek="' +
+            vek +
+            '" data-rasa="' +
+            esc(rasa) +
+            '">' +
+            esc(ageLabel(vek)) +
+            ". věk</a> · " +
+            x.n +
+            " " +
+            plural(x.n, "hráč", "hráči", "hráčů");
+          ["planety", "populace", "prumer"].forEach(function (k) {
+            out["max_" + k].push({ nick: rasa, val: x[k], note: note, plain: "" });
+          });
+          var o = (firsts[rasa] = firsts[rasa] || { planety: [], populace: [] });
+          KEYS.forEach(function (k) {
+            if (x[k] && x[k] === top[k]) o[k].push(vek);
+          });
+        });
+      });
+
+    Object.keys(firsts).forEach(function (rasa) {
+      KEYS.forEach(function (k) {
+        var t = agesNote(firsts[rasa][k]);
+        out["first_" + k].push({ nick: rasa, val: firsts[rasa][k].length, note: esc(t), plain: t });
+      });
+    });
+    return out;
+  }
+  function hallCard(title, items, unit, races) {
     var top = hallTop(items || []);
     if (!top.length) return "";
     var solo = !top[1] || top[1].rank > 1; // jediný vítěz dostane větší řádek
@@ -2378,8 +2446,10 @@
             '">' +
             x.rank +
             ".</span>" +
-            avatarHtml(x.nick, "r-none") +
-            '<div class="hof-who"><a href="#" class="hof-nick" data-nick="' +
+            (races ? "" : avatarHtml(x.nick, "r-none")) +
+            '<div class="hof-who"><a href="#" class="hof-nick" ' +
+            (races ? "data-race" : "data-nick") +
+            '="' +
             esc(x.nick) +
             '">' +
             esc(x.nick) +
@@ -2405,12 +2475,32 @@
       return;
     }
     hallFor = current;
-    var h = computeHall();
     function section(title, cards) {
       cards = cards.join("");
       return cards
-        ? '<div class="section-title">' + title + '</div><div class="gov-grid">' + cards + "</div>"
+        ? '<div class="section-title">' + title + '</div><div class="gov-grid hof-grid">' + cards + "</div>"
         : "";
+    }
+    var races = nav.sekce === "rasy";
+    var h = races ? computeRaceHall() : computeHall();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-hall]"), function (b) {
+      b.setAttribute("aria-pressed", String((b.getAttribute("data-hall") === "rasy") === races));
+    });
+    document.getElementById("hallNote").textContent = races
+      ? "Součet za všechny hráče rasy v jednom věku. Silná rasa může být v rekordech víckrát, pokaždé s jiným věkem. Vyvrhelové se nepočítají."
+      : "Největší rekordy a nejúspěšnější hráči celé hry. Bez adminů a NPC.";
+    if (races) {
+      body.innerHTML =
+        section("Rekordy rasy za jeden věk", [
+          hallCard("Nejvíc planet", h.max_planety, "", true),
+          hallCard("Největší populace", h.max_populace, "", true),
+          hallCard("Nejvyšší průměr planet na hráče", h.max_prumer, "", true),
+        ]) +
+        section("Rasa nejvíckrát první", [
+          hallCard("1. místo v planetách", h.first_planety, "×", true),
+          hallCard("1. místo v populaci", h.first_populace, "×", true),
+        ]);
+      return;
     }
     body.innerHTML =
       section("Rekordy jednoho věku", [
@@ -2432,6 +2522,14 @@
         hallCard("Nejvíc věků ve hře", h.ages),
       ]);
   }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hall]"), function (b) {
+    b.addEventListener("click", function () {
+      nav.sekce = b.getAttribute("data-hall");
+      hallFor = null;
+      renderHall();
+      syncUrl(true);
+    });
+  });
 
   /* ---------- start ---------- */
   function updateHeader() {
@@ -2460,7 +2558,7 @@
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
     var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.18 · build 2026-12-26";
+    if (stamp) stamp.textContent = "v1.20 · build 2026-12-26";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
