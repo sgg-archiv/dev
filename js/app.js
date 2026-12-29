@@ -2028,7 +2028,6 @@
   }
   /* ---------- záložka Rasy: výběr rasy ze selectu ---------- */
   var racesBody = document.getElementById("racesBody");
-  var racesHero = document.querySelector("#view-races .hero");
   var raceSelect = document.getElementById("raceSelect");
   function renderRaceSelect(aktivni) {
     if (!raceSelect) return;
@@ -2099,7 +2098,6 @@
     });
   function renderRaces() {
     // bez vybrané rasy je v záložce jen menu rasy
-    if (racesHero) racesHero.hidden = false;
     if (racesBody) racesBody.innerHTML = "";
     renderRaceSelect("");
     renderRaceAgeSelect("", null);
@@ -2123,7 +2121,6 @@
     });
   function showRaceAge(rasa, vek) {
     showTab("races");
-    if (racesHero) racesHero.hidden = true;
     if (raceSelect) raceSelect.value = rasa;
     renderRaceAgeSelect(rasa, vek);
     var recs = DATA.records.filter(function (r) {
@@ -2246,7 +2243,6 @@
   }
   function showRace(rasa) {
     showTab("races");
-    if (racesHero) racesHero.hidden = true;
     if (raceSelect) raceSelect.value = rasa;
     renderRaceAgeSelect(rasa, null);
     var byAge = {};
