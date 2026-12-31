@@ -1897,3 +1897,10 @@ th.sortable:hover {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+/* logo je odkaz (jde otevřít i prostředním tlačítkem v nové kartě) */
+a.brand {
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
