@@ -1140,14 +1140,14 @@
           var onRaces = AGE_VIEW.raceMenu.filter(function (k) {
             return AGE_VIEW.races[k];
           });
-          if (onRaces.length !== AGE_VIEW.raceMenu.length)
+          if (onRaces.length)
             params.push("rasa=" + encodeURIComponent(onRaces.join(",")).replace(/%2C/gi, ","));
         }
         if (AGE_VIEW.roles) {
           var onRoles = AGE_VIEW.roleMenu.filter(function (k) {
             return AGE_VIEW.roles[k];
           });
-          if (onRoles.length !== AGE_VIEW.roleMenu.length)
+          if (onRoles.length)
             params.push(
               "funkce=" +
                 encodeURIComponent(
@@ -1164,7 +1164,7 @@
           var onStatus = AGE_VIEW.statusMenu.filter(function (k) {
             return AGE_VIEW.statuses[k];
           });
-          if (onStatus.length !== AGE_VIEW.statusMenu.length)
+          if (onStatus.length)
             params.push("status=" + encodeURIComponent(onStatus.join(",")).replace(/%2C/gi, ","));
         }
         if (AGE_VIEW.sortKey !== "planety" || AGE_VIEW.sortDir !== -1) {
@@ -2270,7 +2270,7 @@
     var map = ageFilterMap(col);
     if (!map) return false;
     return ageFilterItems(col).some(function (k) {
-      return !map[k];
+      return map[k];
     });
   }
   function openAgeColFilter(col, anchor) {
@@ -2282,7 +2282,7 @@
       "</div>" +
       items
         .map(function (k) {
-          var on = !map || map[k];
+          var on = !!(map && map[k]);
           return (
             '<label class="msel-item"><input type="checkbox" data-cf="' +
             esc(k) +
@@ -2305,11 +2305,18 @@
         if (!m) {
           m = {};
           items.forEach(function (k) {
-            m[k] = true;
+            m[k] = false;
           });
           ageFilterSet(col, m);
         }
         m[cb.getAttribute("data-cf")] = cb.checked;
+        // nic zaškrtnuté = žádný filtr
+        if (
+          !items.some(function (k) {
+            return m[k];
+          })
+        )
+          ageFilterSet(col, null);
         renderAgePlayers();
         syncUrl(true);
       });
