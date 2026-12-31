@@ -1561,6 +1561,8 @@
       if (sec === "rasy" || sec === "aliance") p.push("sekce=" + sec);
       a.setAttribute("href", urlParams(p));
     });
+    var brand = document.getElementById("brandLink");
+    if (brand) brand.setAttribute("href", urlParams(TAB_PARAMS.search.slice()));
   }
   function showTab(v) {
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
@@ -1589,7 +1591,7 @@
       if (v === "ages") {
         // Věky se otevřou bez vybraného věku – věk si vybereš až tady
         AGE_VIEW.vek = null;
-        AGE_VIEW.race = "";
+        AGE_VIEW.races = null;
         ageSelect.value = "";
         ageBody.innerHTML = "";
         ageDates.style.display = "none";
@@ -3370,12 +3372,21 @@
       switchGame(b.getAttribute("data-game"));
     });
   });
-  document.querySelector(".brand").addEventListener("click", function () {
+  document.querySelector(".brand").addEventListener("click", function (e) {
+    // ctrl/cmd/shift klik nebo prostřední tlačítko necháme prohlížeči (odkaz je skutečná URL)
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     document.querySelector('.tab[data-view="search"]').click();
     input.value = "";
     results.innerHTML = "";
     hideSuggest();
-    AGE_VIEW = { vek: null, sort: "planety", filter: "", race: "" };
+    AGE_VIEW.vek = null;
+    AGE_VIEW.filter = "";
+    AGE_VIEW.races = null;
+    AGE_VIEW.roles = null;
+    AGE_VIEW.statuses = null;
+    AGE_VIEW.sortKey = "planety";
+    AGE_VIEW.sortDir = -1;
     CARD_SORT = { key: null, dir: 0 };
     if (ageSelect && ageSelect.parentElement) ageSelect.parentElement.style.display = "";
     window.scrollTo({ top: 0, behavior: "smooth" });
