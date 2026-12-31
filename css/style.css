@@ -1855,3 +1855,45 @@ th.sortable:hover {
   cursor: pointer;
   white-space: nowrap;
 }
+
+/* filtr sloupce v záhlaví tabulky Hráči */
+.colfilter {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 3px;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  vertical-align: -1px;
+}
+.colfilter:hover {
+  color: var(--txt);
+  background: var(--hover);
+}
+.colfilter.on {
+  color: var(--accent);
+}
+.cfilter-panel {
+  position: fixed;
+  z-index: 60;
+  min-width: 190px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cfilter-panel[hidden] {
+  display: none;
+}
+.cfilter-head {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
