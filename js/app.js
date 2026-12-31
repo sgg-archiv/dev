@@ -2843,9 +2843,67 @@
   }
 
   /* ---------- nápověda ---------- */
+  // v Info kartě: krátký hash commitu a datum sestavení podle GitHubu
+  // (sgg-archiv.github.io -> repo sgg-archiv/sgg-archiv.github.io)
+  var stampLoaded = false;
+  function loadStamp() {
+    if (stampLoaded) return;
+    stampLoaded = true;
+    var stamp = document.getElementById("stamp");
+    if (!stamp) return;
+    var row = stamp.parentNode;
+    function hide() {
+      if (!stamp.textContent.trim() && row) row.style.display = "none";
+    }
+    var m = /^([^.]+)\.github\.io$/i.exec(location.hostname);
+    if (!m || !window.fetch) {
+      hide();
+      return;
+    }
+    var owner = m[1];
+    var seg = location.pathname.split("/")[1];
+    var repo = seg ? seg : owner + ".github.io";
+    var api = "https://api.github.com/repos/" + owner + "/" + repo;
+    function json(url) {
+      return fetch(url)
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .catch(function () {
+          return null;
+        });
+    }
+    // co je na GitHub Pages opravdu nasazené (deployment github-pages) → větev a commit
+    json(api + "/deployments?environment=github-pages&per_page=1")
+      .then(function (d) {
+        var dep = d && d[0];
+        if (dep && dep.sha) return dep;
+        // starší způsob nasazení: vzít poslední commit (výchozí větev)
+        return json(api + "/commits?per_page=1").then(function (c) {
+          return c && c[0] ? { sha: c[0].sha, ref: "" } : null;
+        });
+      })
+      .then(function (dep) {
+        if (!dep || !dep.sha) return null;
+        return json(api + "/commits/" + dep.sha).then(function (c) {
+          return c ? { commit: c, ref: dep.ref } : null;
+        });
+      })
+      .then(function (res) {
+        if (!res || !res.commit) {
+          hide();
+          return;
+        }
+        var date = new Date(res.commit.commit.author.date);
+        stamp.textContent =
+          res.commit.sha.slice(0, 7) + " · build " + date.toLocaleDateString("cs-CZ");
+      })
+      .catch(hide);
+  }
   var helpModal = document.getElementById("helpModal");
   document.getElementById("helpBtn").addEventListener("click", function () {
     helpModal.classList.add("on");
+    loadStamp();
   });
   document.getElementById("helpClose").addEventListener("click", function () {
     helpModal.classList.remove("on");
@@ -3263,8 +3321,6 @@
                   " " +
                   plural(DATA.records.length, "záznam", "záznamy", "záznamů"))
             : "archiv " + g.name + " je prázdný";
-    var stamp = document.getElementById("stamp");
-    if (stamp) stamp.textContent = "v1.50 · build 2026-12-27";
     document.getElementById("gameSg1").classList.toggle("active", current === "sg1");
     document.getElementById("gameSga").classList.toggle("active", current === "sga");
     document.getElementById("gameArch").classList.toggle("active", current === "arch");
