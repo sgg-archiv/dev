@@ -76,21 +76,7 @@
     platinum: { label: "Platinum", cls: "r-platinum" },
     gold: { label: "Gold", cls: "r-gold" },
   };
-  // medaile za 1. místo v tabulce „TOP lovec OP“ daného věku
-  var TOPOP_IMG = "img/oceneni.gif";
-  function topopBadge(vek) {
-    var t = "Top sběrač " + ageLabel(vek) + ". věku";
-    return (
-      '<img class="st-ico st-img st-topop" src="' +
-      TOPOP_IMG +
-      '" alt="' +
-      esc(t) +
-      '" title="' +
-      esc(t) +
-      '">'
-    );
-  }
-  // buňka Statusu: premium ikony, ostatní statusy a medaile za Top sběrače
+  // buňka Statusu: premium ikony a ostatní statusy
   function statusCellHtml(r) {
     var out = (r.status || [])
       .map(function (x) {
@@ -117,7 +103,6 @@
         return "";
       })
       .join("");
-    if (r.topop) out += topopBadge(r.vek);
     return out || '<span class="empty">—</span>';
   }
   function statusBadge(st) {
@@ -800,7 +785,6 @@
                 return "";
               })
               .join(" ");
-            if (r.topop) st += (st ? " " : "") + topopBadge(r.vek);
             return st || '<span class="empty">—</span>';
           })() +
           "</td>" +
@@ -1774,7 +1758,7 @@
     sortDir: -1,           // -1 sestupně, 1 vzestupně
     statuses: null,        // null = všechny statusy, jinak mapa {status: true/false}
     statusMenu: [],        // nabídka statusů pro aktuální věk
-    hasTopop: false,       // má aktuální věk tabulku Top sběrači OP
+    hasTopop: false,       // má aktuální věk tabulku TOP lovec OP
   };
   var CARD_SORT = { key: null, dir: 0 };
   function ageRecords(vek) {
@@ -2066,30 +2050,7 @@
     var topopList = recs.filter(function (r) {
       return r.topop;
     });
-    var topopHtml = topopList.length
-      ? '<div class="gov"><h4>Top sběrači OP (' +
-        topopList.length +
-        ')</h4><div class="gov-row"><span>' +
-        topopList
-          .sort(function (a, b) {
-            return a.nick.localeCompare(b.nick, "cs");
-          })
-          .map(function (r) {
-            return (
-              '<a href="' +
-              esc(hrefNick(r.nick)) +
-              '" data-nick="' +
-              esc(r.nick) +
-              '" class="rolechip r-op" style="text-decoration:none"><i class="dot"></i>' +
-              esc(r.nick) +
-              "</a>"
-            );
-          })
-          .join("") +
-        "</span></div></div>"
-      : "";
-
-    // --- tabulka Top sběrači OP (počet nasbíraných OP je v záznamu jako r.topop)
+    // --- tabulka TOP lovec OP (počet nasbíraných OP je v záznamu jako r.topop)
     var topopRows = topopList.slice().sort(function (a, b) {
       var ca = typeof a.topop === "number" ? a.topop : -1;
       var cb = typeof b.topop === "number" ? b.topop : -1;
@@ -2098,7 +2059,7 @@
     var topopPrev = null,
       topopRank = 0;
     var topopTable = topopList.length
-      ? '<div class="section-title">Top sběrači OP</div>' +
+      ? '<div class="section-title">TOP lovec OP</div>' +
         '<div class="tablewrap" style="max-height:none"><table><thead><tr>' +
         "<th>#</th><th>Hráč</th><th>Rasa</th>" +
         '<th style="text-align:right">Nasbíráno OP</th></tr></thead><tbody>' +
@@ -2137,7 +2098,7 @@
       ["hraci", "Hráči"],
       ["statusy", "Statusy"],
     ];
-    if (topopList.length) ageParts.push(["topop", "Top sběrači OP"]);
+    if (topopList.length) ageParts.push(["topop", "TOP lovec OP"]);
     var partSwitch =
       '<div class="hof-switch age-switch" role="group" aria-label="Sekce věku">' +
       ageParts
@@ -2180,9 +2141,7 @@
       '<div class="tablewrap" id="agePlayers" style="max-height:none"></div>' +
       "</div>" +
       '<div class="age-part" data-part="statusy">' +
-      (stHtml || topopHtml
-        ? '<div class="section-title">Statusy</div><div class="gov-grid">' + stHtml + topopHtml + "</div>"
-        : "") +
+      (stHtml ? '<div class="section-title">Statusy</div><div class="gov-grid">' + stHtml + "</div>" : "") +
       "</div>" +
       '<div class="age-part" data-part="topop">' +
       topopTable +
