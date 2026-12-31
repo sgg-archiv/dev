@@ -1802,12 +1802,6 @@ th.sortable {
 th.sortable:hover {
   color: var(--txt);
 }
-.st-img.st-topop {
-  height: 20px;
-}
-.r-op {
-  color: var(--accent);
-}
 
 /* vícenásobný výběr statusů (details/summary) */
 .msel {
