@@ -1789,3 +1789,69 @@ select:focus {
     transition: none !important;
   }
 }
+
+/* ============ VĚKY – sekce ============ */
+.age-switch {
+  margin: 16px 0 0;
+  flex-wrap: wrap;
+}
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+th.sortable:hover {
+  color: var(--txt);
+}
+.st-img.st-topop {
+  height: 20px;
+}
+.r-op {
+  color: var(--accent);
+}
+
+/* vícenásobný výběr statusů (details/summary) */
+.msel {
+  position: relative;
+}
+.msel summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 36px 11px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--txt);
+  font-size: 14px;
+  user-select: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238b9ab2' stroke-width='2'><path d='M3 5l4 4 4-4'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+.msel summary::-webkit-details-marker {
+  display: none;
+}
+.msel[open] summary {
+  border-color: var(--accent);
+}
+.msel-body {
+  position: absolute;
+  z-index: 30;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+}
+.msel-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}

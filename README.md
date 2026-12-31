@@ -30,6 +30,8 @@ Dohromady 107 255 záznamů. Jeden záznam vypadá takto:
 - `vek` odpovídá `ages[].vek`; jedna hodnota může být 0 (u starých tabulek).
 - Chybějící údaj je `null`, případně klíč vůbec není – aplikace s obojím počítá stejně.
 - `status` je seznam příznaků (`gold`, `platinum`, `veteran`, `admin`, `novacek`…), může být prázdný.
+- `gold` se v SG-1 objevuje až od 15. věku; v mladších věcích tabulky rozlišují jen `platinum` (premium účet) a hráče bez premium statusu.
+- `topop` – počet nasbíraných OP v tabulce „TOP lovec OP“ daného věku (hra ji zveřejňuje od 76. věku); klíč je jen u takových hráčů.
 
 Data pocházejí ze závěrečných tabulek hry:
 -  [stargate-game.cz/tabulky](https://www.stargate-game.cz/tabulky/)
